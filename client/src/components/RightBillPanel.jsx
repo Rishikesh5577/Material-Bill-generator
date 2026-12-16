@@ -51,6 +51,7 @@ export default function RightBillPanel({
   const [taxPercent, setTaxPercent] = useState(String(project.taxPercent || 18));
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const [savedInvoiceBanner, setSavedInvoiceBanner] = useState(null);
+  const [savingInvoice, setSavingInvoice] = useState(null);
 
   useEffect(() => {
     setDiscountType(project.discountType || 'flat');
@@ -189,20 +190,25 @@ export default function RightBillPanel({
         : billScope === 'room'
         ? activeRoom?._id
         : project._id;
-    if (!scopeId) return;
+    if (!scopeId || savingInvoice) return;
 
-    const inv = await apiRequest(`/projects/${project._id}/invoices`, {
-      method: 'POST',
-      body: { scopeType: billScope, scopeId, documentType: 'Invoice' },
-    });
-    setSavedInvoiceBanner(inv);
-    if (andPrint) {
-      openPdfUrl(`/invoices/${inv._id}/pdf`);
+    setSavingInvoice(andPrint ? 'print' : 'save');
+    try {
+      const inv = await apiRequest(`/projects/${project._id}/invoices`, {
+        method: 'POST',
+        body: { scopeType: billScope, scopeId, documentType: 'Invoice' },
+      });
+      setSavedInvoiceBanner(inv);
+      if (andPrint) {
+        openPdfUrl(`/invoices/${inv._id}/pdf`);
+      }
+    } finally {
+      setSavingInvoice(null);
     }
   }
 
   return (
-    <aside className="w-full lg:w-[390px] xl:w-[420px] shrink-0 bg-white border-l border-slate-200 flex flex-col min-h-0">
+    <aside className="w-full lg:w-[390px] xl:w-[420px] shrink-0 bg-white lg:border-l border-slate-200 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Top 3 Scope Tabs (KalasPOS Dine In | Delivery | Pick Up style) */}
       <div className="grid grid-cols-3 bg-[#262930] text-white text-xs font-bold shrink-0">
         {[
@@ -214,7 +220,7 @@ export default function RightBillPanel({
             key={tab.id}
             type="button"
             onClick={() => setBillScope(tab.id)}
-            className={`py-3 text-center transition-colors border-r border-slate-700 last:border-r-0 ${
+            className={`py-2 lg:py-3 text-center transition-colors border-r border-slate-700 last:border-r-0 ${
               billScope === tab.id ? 'bg-red-600 text-white' : 'text-slate-300 hover:bg-slate-700/60'
             }`}
           >
@@ -227,19 +233,19 @@ export default function RightBillPanel({
       <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50 text-[11px] shrink-0">
         <Link
           to={`/customers/${customer?._id}`}
-          className="px-2 py-2 flex flex-col items-center justify-center border-r border-slate-200 hover:bg-white truncate"
+          className="px-1.5 lg:px-2 py-1.5 lg:py-2 flex flex-col items-center justify-center border-r border-slate-200 hover:bg-white truncate"
           title={customer?.name}
         >
           <User className="h-3.5 w-3.5 text-red-600 mb-0.5" />
           <span className="font-bold text-slate-800 truncate max-w-full">{customer?.name}</span>
         </Link>
 
-        <div className="px-2 py-2 flex flex-col items-center justify-center border-r border-slate-200">
+        <div className="px-1.5 lg:px-2 py-1.5 lg:py-2 flex flex-col items-center justify-center border-r border-slate-200">
           <FileText className="h-3.5 w-3.5 text-slate-500 mb-0.5" />
           <span className="font-mono font-bold text-slate-800">{project.projectNumber}</span>
         </div>
 
-        <div className="px-1.5 py-2 flex flex-col items-center justify-center border-r border-slate-200">
+        <div className="px-1 lg:px-1.5 py-1.5 lg:py-2 flex flex-col items-center justify-center border-r border-slate-200">
           <select
             value={project.status}
             onChange={(e) => handleStatusChange(e.target.value)}
@@ -256,7 +262,7 @@ export default function RightBillPanel({
         <button
           type="button"
           onClick={onOpenRates}
-          className="px-2 py-2 flex flex-col items-center justify-center bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold"
+          className="px-1.5 lg:px-2 py-1.5 lg:py-2 flex flex-col items-center justify-center bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold"
         >
           <SlidersHorizontal className="h-3.5 w-3.5 mb-0.5" />
           <span>Rates</span>
@@ -264,7 +270,7 @@ export default function RightBillPanel({
       </div>
 
       {/* Active Scope Subheader */}
-      <div className="px-3.5 py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between text-xs shrink-0">
+      <div className="px-3 lg:px-3.5 py-1.5 lg:py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between text-xs shrink-0">
         <span className="font-bold text-slate-700 truncate">
           {billScope === 'window'
             ? `Unit: ${activeUnit?.name || 'None'}`
@@ -293,7 +299,7 @@ export default function RightBillPanel({
       )}
 
       {/* Receipt Table */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-h-[135px] lg:min-h-0 overflow-y-auto">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-white border-b border-slate-200 text-[11px] uppercase text-slate-500">
             <tr>
@@ -367,21 +373,21 @@ export default function RightBillPanel({
       </div>
 
       {/* Bottom Dark Checkout Panel (Exact KalasPOS footer pattern) */}
-      <div className="bg-[#22252A] text-white p-3.5 space-y-2.5 shrink-0">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="bg-[#22252A] text-white p-2.5 lg:p-3.5 space-y-2 lg:space-y-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           {billScope === 'project' && (
             <>
               <button
                 type="button"
                 onClick={() => setExtraOpen(true)}
-                className="rounded-md bg-red-600 hover:bg-red-700 px-2.5 py-1 text-[11px] font-bold flex items-center gap-1"
+                className="rounded-md bg-red-600 hover:bg-red-700 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-bold flex items-center gap-1 whitespace-nowrap"
               >
-                <Plus className="h-3 w-3" /> Extra Charge
+                <Plus className="h-3 w-3 shrink-0" /> Extra Charge
               </button>
               <button
                 type="button"
                 onClick={() => setDiscountOpen(true)}
-                className="rounded-md bg-slate-700 hover:bg-slate-600 px-2.5 py-1 text-[11px] font-semibold"
+                className="rounded-md bg-slate-700 hover:bg-slate-600 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-semibold whitespace-nowrap"
               >
                 Discount / GST
               </button>
@@ -390,23 +396,23 @@ export default function RightBillPanel({
           <button
             type="button"
             onClick={() => setPaymentsOpen(true)}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 px-2.5 py-1 text-[11px] font-semibold flex items-center gap-1 ml-auto"
+            className="rounded-md bg-slate-700 hover:bg-slate-600 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-semibold flex items-center gap-1 ml-auto whitespace-nowrap"
           >
-            <History className="h-3 w-3 text-emerald-400" />
+            <History className="h-3 w-3 text-emerald-400 shrink-0" />
             Payments ({payments.length})
           </button>
         </div>
 
         {/* Totals Display */}
-        <div className="flex items-baseline justify-between pt-1 border-t border-slate-700">
-          <div>
-            <span className="text-sm font-bold text-slate-300">Total </span>
-            <span className="text-xl font-black text-amber-400">
+        <div className="flex items-center lg:items-baseline justify-between gap-2 pt-1 border-t border-slate-700">
+          <div className="whitespace-nowrap">
+            <span className="text-xs lg:text-sm font-bold text-slate-300">Total </span>
+            <span className="text-lg lg:text-xl font-black text-amber-400">
               {formatINR(displayedTotals.netPayable)}
             </span>
           </div>
           {billScope === 'project' && (
-            <div className="text-right text-xs">
+            <div className="flex items-center gap-2 lg:block text-right text-[11px] lg:text-xs whitespace-nowrap">
               <div className="text-emerald-400 font-semibold">
                 Paid: {formatINR(totals.totalPaid)}
               </div>
@@ -419,7 +425,7 @@ export default function RightBillPanel({
 
         {/* Payment Mode Quick Bar (Project Scope) */}
         {billScope === 'project' && (
-          <form onSubmit={handleQuickPay} className="space-y-2 pt-1">
+          <form onSubmit={handleQuickPay} className="space-y-1.5 lg:space-y-2 pt-0.5 lg:pt-1">
             <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-300">
               {['Cash', 'UPI', 'Bank Transfer', 'Cheque'].map((mode) => (
                 <label key={mode} className="inline-flex items-center gap-1 cursor-pointer">
@@ -442,12 +448,12 @@ export default function RightBillPanel({
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
                 placeholder="Enter payment ₹..."
-                className="flex-1 rounded-md bg-slate-800 border border-slate-600 px-2.5 py-1.5 text-xs text-white placeholder-slate-400 focus:border-emerald-400 focus:outline-none"
+                className="flex-1 min-w-0 rounded-md bg-slate-800 border border-slate-600 px-2.5 py-1.5 text-xs text-white placeholder-slate-400 focus:border-emerald-400 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={savingPay || !payAmount}
-                className="rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-white flex items-center gap-1"
+                className="shrink-0 whitespace-nowrap rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-white flex items-center gap-1"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" /> Pay
               </button>
@@ -456,27 +462,32 @@ export default function RightBillPanel({
         )}
 
         {/* Bottom Primary Action Buttons (Exact KalasPOS style) */}
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
+        <div className="grid grid-cols-3 gap-1.5 pt-0.5 lg:pt-1">
           <button
             type="button"
+            disabled={Boolean(savingInvoice)}
             onClick={() => handleSaveSnapshot(false)}
-            className="rounded-md bg-slate-700 hover:bg-slate-600 py-2 text-xs font-bold text-white flex items-center justify-center gap-1"
+            className="rounded-md bg-slate-700 hover:bg-slate-600 active:scale-95 disabled:opacity-60 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
           >
-            <Save className="h-3.5 w-3.5" /> Save Bill
+            <Save className="h-3.5 w-3.5 shrink-0" />
+            <span>{savingInvoice === 'save' ? 'Saving...' : 'Save Bill'}</span>
           </button>
           <button
             type="button"
+            disabled={Boolean(savingInvoice)}
             onClick={() => handleSaveSnapshot(true)}
-            className="rounded-md bg-red-600 hover:bg-red-700 py-2 text-xs font-bold text-white flex items-center justify-center gap-1"
+            className="rounded-md bg-red-600 hover:bg-red-700 active:scale-95 disabled:opacity-60 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
           >
-            <Printer className="h-3.5 w-3.5" /> Save & Print
+            <Printer className="h-3.5 w-3.5 shrink-0" />
+            <span>{savingInvoice === 'print' ? 'Saving...' : 'Save & Print'}</span>
           </button>
           <button
             type="button"
             onClick={handleDownloadPdf}
-            className="rounded-md bg-red-600 hover:bg-red-700 py-2 text-xs font-bold text-white flex items-center justify-center gap-1"
+            className="rounded-md bg-red-600 hover:bg-red-700 active:scale-95 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
           >
-            <FileDown className="h-3.5 w-3.5" /> PDF
+            <FileDown className="h-3.5 w-3.5 shrink-0" />
+            <span>PDF</span>
           </button>
         </div>
       </div>

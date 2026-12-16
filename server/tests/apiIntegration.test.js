@@ -293,4 +293,31 @@ test('Default calculation method is saved per project/bill and unaffected when g
     body: { lengthInput: '4.10', nag: 3 },
   });
   assert.equal(rowB.data.group.categoryTotal, 14.5);
+
+  // Server-side pagination returns sliced items + totalCount + totalPages
+  const page1 = await api('/projects?page=1&limit=2');
+  assert.equal(page1.status, 200);
+  assert.equal(page1.data.items.length, 2);
+  assert.equal(page1.data.limit, 2);
+  assert.ok(page1.data.totalCount >= 4);
+  assert.ok(page1.data.totalPages >= 2);
+
+  // Lite mode omits heavy summary totals for fast header switcher queries
+  const liteRes = await api('/projects?lite=true&limit=2');
+  assert.equal(liteRes.status, 200);
+  assert.equal(liteRes.data.items.length, 2);
+  assert.equal(liteRes.data.items[0].totals, undefined);
+
+  // Customer pagination & lite mode
+  const custPage = await api('/customers?page=1&limit=2');
+  assert.equal(custPage.status, 200);
+  assert.equal(custPage.data.items.length, 2);
+  assert.ok(custPage.data.totalCount >= 3);
+  assert.ok(custPage.data.totalPages >= 2);
+
+  const custLite = await api('/customers?lite=true&limit=1');
+  assert.equal(custLite.status, 200);
+  assert.equal(custLite.data.items.length, 1);
+  assert.equal(custLite.data.items[0].totalBilled, undefined);
+  assert.ok(custLite.data.totalCount >= 3);
 });

@@ -123,3 +123,10 @@ export const CALC_TYPE_LABELS = {
     example: '₹70,000',
   },
 };
+
+export const PROJECT_STATUS_STYLES = {
+  Draft: { text: 'text-slate-600', dot: 'bg-slate-400' },
+  'In Progress': { text: 'text-amber-700', dot: 'bg-amber-500' },
+  Completed: { text: 'text-blue-700', dot: 'bg-blue-600' },
+  Billed: { text: 'text-emerald-700', dot: 'bg-emerald-500' },
+};

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Phone, MapPin, Pencil } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
-import { formatINR, formatDate } from '../utils/formatters.js';
+import { formatINR, formatDate, PROJECT_STATUS_STYLES } from '../utils/formatters.js';
 import CustomerModal from '../components/CustomerModal.jsx';
 import ProjectModal from '../components/ProjectModal.jsx';
 
@@ -106,7 +106,15 @@ export default function CustomerDetailPage() {
                       {p.projectNumber}
                     </span>
                     <span className="font-bold text-slate-900">{p.projectName}</span>
-                    <span className="text-xs rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{p.status}</span>
+                    {(() => {
+                      const st = PROJECT_STATUS_STYLES[p.status] || PROJECT_STATUS_STYLES.Draft;
+                      return (
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${st.text}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                          {p.status}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <div className="text-xs text-slate-500 mt-1">
                     Date: {formatDate(p.billDate)} • Rooms/Areas: {p.roomCount}

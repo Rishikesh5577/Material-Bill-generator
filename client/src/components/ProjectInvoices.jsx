@@ -60,9 +60,9 @@ export default function ProjectInvoices({ summary }) {
           </div>
         </div>
 
-        <form onSubmit={handleCreateSnapshot} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Bill Scope</label>
+        <form onSubmit={handleCreateSnapshot} className="flex flex-wrap items-end gap-2.5">
+          <div className="flex-1 min-w-[165px]">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">Bill Scope</label>
             <select
               value={scopeType}
               onChange={(e) => {
@@ -71,7 +71,7 @@ export default function ProjectInvoices({ summary }) {
                 if (next === 'window' && allUnits[0]) setScopeId(allUnits[0]._id);
                 if (next === 'room' && rooms[0]) setScopeId(rooms[0]._id);
               }}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
             >
               <option value="project">Full Consolidated Project</option>
               <option value="room">Single Room / Area</option>
@@ -80,12 +80,12 @@ export default function ProjectInvoices({ summary }) {
           </div>
 
           {scopeType === 'room' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Select Room</label>
+            <div className="flex-1 min-w-[165px]">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Room</label>
               <select
                 value={scopeId}
                 onChange={(e) => setScopeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
                 required
               >
                 {rooms.map((r) => (
@@ -98,12 +98,12 @@ export default function ProjectInvoices({ summary }) {
           )}
 
           {scopeType === 'window' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Select Window / Unit</label>
+            <div className="flex-1 min-w-[165px]">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Window / Unit</label>
               <select
                 value={scopeId}
                 onChange={(e) => setScopeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
                 required
               >
                 {allUnits.map((u) => (
@@ -115,12 +115,12 @@ export default function ProjectInvoices({ summary }) {
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Document Type</label>
+          <div className="flex-1 min-w-[165px]">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">Document Type</label>
             <select
               value={documentType}
               onChange={(e) => setDocumentType(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
             >
               <option value="Invoice">Final Bill / Invoice</option>
               <option value="Estimate">Estimate / Quotation</option>
@@ -131,10 +131,10 @@ export default function ProjectInvoices({ summary }) {
           <button
             type="submit"
             disabled={creating}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-900 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+            className="w-full sm:w-auto shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60 shadow-xs"
           >
-            <Plus className="h-4 w-4" />
-            {creating ? 'Saving...' : 'Generate Snapshot'}
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            <span>{creating ? 'Saving...' : 'Generate Snapshot'}</span>
           </button>
         </form>
       </div>
@@ -152,44 +152,49 @@ export default function ProjectInvoices({ summary }) {
             {invoices.map((inv) => (
               <div
                 key={inv._id}
-                className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/60 transition-colors"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
+                <div className="min-w-[220px] flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                       {inv.invoiceNumber}
                     </span>
-                    <span className="font-bold text-slate-900">{inv.documentType}</span>
-                    <span className="text-xs rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 uppercase">
+                    <span className="shrink-0 whitespace-nowrap text-sm font-bold text-slate-900">
+                      {inv.documentType}
+                    </span>
+                    <span
+                      title={`${inv.scopeType}: ${inv.scopeName}`}
+                      className="max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 uppercase"
+                    >
                       {inv.scopeType}: {inv.scopeName}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    Created: {formatDate(inv.billDate)} • Status: <strong>{inv.status}</strong>
+                  <div className="text-xs text-slate-500">
+                    Created: {formatDate(inv.billDate)} • Status: <strong className="text-slate-700">{inv.status}</strong>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="text-right mr-2">
-                    <div className="font-extrabold text-slate-900">{formatINR(inv.netPayable)}</div>
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0 ml-auto">
+                  <div className="text-right whitespace-nowrap mr-1">
+                    <div className="text-sm font-extrabold text-slate-900">{formatINR(inv.netPayable)}</div>
                     {inv.scopeType === 'project' && (
-                      <div className="text-xs text-rose-700 font-semibold">
+                      <div className="text-[11px] text-rose-700 font-semibold">
                         Bal: {formatINR(inv.balanceSnapshot)}
                       </div>
                     )}
                   </div>
                   <Link
                     to={`/invoices/${inv._id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="whitespace-nowrap inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                   >
-                    <Eye className="h-3.5 w-3.5" /> Preview
+                    <Eye className="h-3.5 w-3.5 shrink-0" /> Preview
                   </Link>
                   <button
                     type="button"
                     onClick={() => openPdfUrl(`/invoices/${inv._id}/pdf`)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                    className="whitespace-nowrap inline-flex items-center gap-1 rounded-lg bg-blue-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
                   >
-                    <FileDown className="h-3.5 w-3.5" /> PDF
+                    <FileDown className="h-3.5 w-3.5 shrink-0" /> PDF
                   </button>
                 </div>
               </div>

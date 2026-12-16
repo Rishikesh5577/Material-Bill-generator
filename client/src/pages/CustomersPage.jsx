@@ -1,73 +1,68 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, Phone, Pencil, Trash2, FolderOpen } from 'lucide-react';
+import { Plus, Search, Phone, Pencil, Trash2, FolderOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { formatINR } from '../utils/formatters.js';
 import CustomerModal from '../components/CustomerModal.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 
+const PAGE_SIZE = 20;
+
 export default function CustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [balanceFilter, setBalanceFilter] = useState('All'); // 'All' | 'Due' | 'Settled'
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  async function loadCustomers(q = search) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const loadCustomers = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await apiRequest(`/customers${q ? `?q=${encodeURIComponent(q)}` : ''}`);
-      setCustomers(list);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (balanceFilter !== 'All') params.set('balanceFilter', balanceFilter);
+      if (debouncedSearch) params.set('q', debouncedSearch);
+
+      const res = await apiRequest(`/customers?${params.toString()}`);
+      const items = Array.isArray(res) ? res : res.items || [];
+      setCustomers(items);
+      setTotalCount(res.totalCount ?? items.length);
+      setTotalPages(res.totalPages ?? 1);
     } finally {
       setLoading(false);
     }
-  }
+  }, [page, balanceFilter, debouncedSearch]);
 
   useEffect(() => {
-    loadCustomers('');
-  }, []);
+    loadCustomers();
+  }, [loadCustomers]);
 
   async function handleDelete() {
     if (!deleting) return;
     await apiRequest(`/customers/${deleting._id}`, { method: 'DELETE' });
     setDeleting(null);
-    loadCustomers();
+    if (customers.length === 1 && page > 1) {
+      setPage((prev) => prev - 1);
+    } else {
+      loadCustomers();
+    }
   }
-
-  const filteredCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
-      const bal = Number(c.remainingBalance) || 0;
-      if (balanceFilter === 'Due' && bal <= 0) return false;
-      if (balanceFilter === 'Settled' && bal > 0) return false;
-      if (!q) return true;
-      return (
-        (c.name || '').toLowerCase().includes(q) ||
-        (c.mobile || '').toLowerCase().includes(q) ||
-        (c.address || '').toLowerCase().includes(q)
-      );
-    });
-  }, [customers, balanceFilter, search]);
-
-  const summaryTotals = useMemo(() => {
-    return filteredCustomers.reduce(
-      (acc, c) => {
-        acc.projects += Number(c.projectCount) || 0;
-        acc.billed += Number(c.totalBilled) || 0;
-        acc.paid += Number(c.totalPaid) || 0;
-        acc.balance += Number(c.remainingBalance) || 0;
-        return acc;
-      },
-      { projects: 0, billed: 0, paid: 0, balance: 0 }
-    );
-  }, [filteredCustomers]);
-
-  const totalDue = useMemo(
-    () => customers.reduce((s, c) => s + (Number(c.remainingBalance) || 0), 0),
-    [customers]
-  );
 
   return (
     <div className="space-y-5">
@@ -103,7 +98,10 @@ export default function CustomersPage() {
               <button
                 key={opt}
                 type="button"
-                onClick={() => setBalanceFilter(opt)}
+                onClick={() => {
+                  setBalanceFilter(opt);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   balanceFilter === opt
                     ? 'bg-slate-900 text-white'
@@ -113,10 +111,6 @@ export default function CustomersPage() {
                 {opt === 'Due' ? 'Pending Balance' : opt}
               </button>
             ))}
-            <span className="ml-1 text-xs text-slate-500">
-              Showing <strong>{filteredCustomers.length}</strong> of {customers.length} · Total Due:{' '}
-              <strong className="text-rose-600">{formatINR(totalDue)}</strong>
-            </span>
           </div>
 
           <div className="relative w-full md:w-72 shrink-0">
@@ -133,39 +127,123 @@ export default function CustomersPage() {
 
         {loading ? (
           <div className="p-10 text-center text-sm text-slate-500">Loading customers...</div>
-        ) : filteredCustomers.length === 0 ? (
+        ) : customers.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
             No customers found.{' '}
-            {customers.length === 0 && (
+            {balanceFilter === 'All' && !debouncedSearch && (
               <>
                 Click <strong>Add Customer</strong> to create one.
               </>
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3 w-10">#</th>
-                  <th className="px-4 py-3">Customer Name</th>
-                  <th className="px-4 py-3">Mobile</th>
-                  <th className="px-4 py-3">Address</th>
-                  <th className="px-4 py-3 text-center">Bills / Jobs</th>
-                  <th className="px-4 py-3 text-right">Total Billed</th>
-                  <th className="px-4 py-3 text-right">Paid</th>
-                  <th className="px-4 py-3 text-right">Balance</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredCustomers.map((c, idx) => {
-                  const bal = Number(c.remainingBalance) || 0;
-                  return (
-                    <tr key={c._id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 text-xs text-slate-400 font-mono">
-                        {idx + 1}
-                      </td>
+          <>
+            {/* Mobile Customer Cards (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {customers.map((c, idx) => {
+                const bal = Number(c.remainingBalance) || 0;
+                const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
+                return (
+                  <div key={c._id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono text-slate-400">#{rowNumber}</span>
+                          <Link
+                            to={`/customers/${c._id}`}
+                            className="font-bold text-slate-900 text-sm hover:text-blue-700 truncate"
+                          >
+                            {c.name}
+                          </Link>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          {c.mobile && (
+                            <a href={`tel:${c.mobile}`} className="inline-flex items-center gap-1 text-blue-700 font-medium">
+                              <Phone className="h-3 w-3" /> {c.mobile}
+                            </a>
+                          )}
+                          {c.address && <span className="truncate">{c.address}</span>}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                        {c.projectCount || 0} bills
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Billed</div>
+                        <div className="font-bold text-slate-900">{formatINR(c.totalBilled)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Paid</div>
+                        <div className="font-bold text-emerald-700">{formatINR(c.totalPaid)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Balance</div>
+                        <div className={`font-bold ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                          {formatINR(bal)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Link
+                        to={`/customers/${c._id}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" /> Details
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(c);
+                          setModalOpen(true);
+                        }}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100"
+                        title="Edit customer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleting(c)}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                        title="Delete customer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3 w-10">#</th>
+                    <th className="px-4 py-3">Customer Name</th>
+                    <th className="px-4 py-3">Mobile</th>
+                    <th className="px-4 py-3">Address</th>
+                    <th className="px-4 py-3 text-center">Bills / Jobs</th>
+                    <th className="px-4 py-3 text-right">Total Billed</th>
+                    <th className="px-4 py-3 text-right">Paid</th>
+                    <th className="px-4 py-3 text-right">Balance</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {customers.map((c, idx) => {
+                    const bal = Number(c.remainingBalance) || 0;
+                    const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
+                    return (
+                      <tr key={c._id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 text-xs text-slate-400 font-mono">
+                          {rowNumber}
+                        </td>
                       <td className="px-4 py-3.5">
                         <Link
                           to={`/customers/${c._id}`}
@@ -239,32 +317,40 @@ export default function CustomersPage() {
                   );
                 })}
               </tbody>
-              <tfoot className="bg-slate-50 border-t border-slate-200 text-xs font-bold text-slate-700">
-                <tr>
-                  <td colSpan={4} className="px-4 py-3 text-right uppercase tracking-wide text-slate-500">
-                    Totals ({filteredCustomers.length})
-                  </td>
-                  <td className="px-4 py-3 text-center text-slate-900">
-                    {summaryTotals.projects}
-                  </td>
-                  <td className="px-4 py-3 text-right text-slate-900 whitespace-nowrap">
-                    {formatINR(summaryTotals.billed)}
-                  </td>
-                  <td className="px-4 py-3 text-right text-emerald-700 whitespace-nowrap">
-                    {formatINR(summaryTotals.paid)}
-                  </td>
-                  <td
-                    className={`px-4 py-3 text-right whitespace-nowrap ${
-                      summaryTotals.balance > 0 ? 'text-rose-600' : 'text-emerald-700'
-                    }`}
-                  >
-                    {formatINR(summaryTotals.balance)}
-                  </td>
-                  <td className="px-4 py-3" />
-                </tr>
-              </tfoot>
             </table>
           </div>
+
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <div>
+              Showing{' '}
+              <span className="font-bold text-slate-900">
+                {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + customers.length}
+              </span>{' '}
+              of <span className="font-bold text-slate-900">{totalCount}</span> customers
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              </button>
+              <span className="px-2 font-semibold text-slate-700">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          </>
         )}
       </div>
 

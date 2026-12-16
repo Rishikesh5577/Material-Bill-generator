@@ -94,7 +94,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
             type="text"
             value={customerName}
             onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="e.g. Mr. Rajesh Patil"
+            placeholder="e.g. Rishikesh Wakchaure"
             disabled={Boolean(preselectedCustomerId)}
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none disabled:bg-slate-100"
             required
@@ -110,7 +110,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
             type="text"
             value={customerMobile}
             onChange={(e) => setCustomerMobile(e.target.value)}
-            placeholder="e.g. 9822000000"
+            placeholder="e.g. 9322330456"
             disabled={Boolean(preselectedCustomerId)}
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none disabled:bg-slate-100"
           />

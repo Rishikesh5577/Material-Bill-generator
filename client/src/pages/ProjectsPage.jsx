@@ -1,78 +1,67 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, Search, Trash2, FileDown, Phone } from 'lucide-react';
+import { Plus, Search, Trash2, FileDown, Phone, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiRequest, openPdfUrl } from '../api/client.js';
-import { formatINR, formatDate } from '../utils/formatters.js';
+import { formatINR, formatDate, PROJECT_STATUS_STYLES } from '../utils/formatters.js';
 import ProjectModal from '../components/ProjectModal.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 
-const STATUS_BADGE = {
-  Draft: 'bg-slate-100 text-slate-700 border-slate-200',
-  'In Progress': 'bg-amber-50 text-amber-800 border-amber-200',
-  Completed: 'bg-blue-50 text-blue-800 border-blue-200',
-  Billed: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-};
+const PAGE_SIZE = 20;
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [deleting, setDeleting] = useState(null);
 
-  async function loadProjects() {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const loadProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await apiRequest('/projects');
-      setProjects(list);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (statusFilter) params.set('status', statusFilter);
+      if (debouncedSearch) params.set('q', debouncedSearch);
+
+      const res = await apiRequest(`/projects?${params.toString()}`);
+      const items = Array.isArray(res) ? res : res.items || [];
+      setProjects(items);
+      setTotalCount(res.totalCount ?? items.length);
+      setTotalPages(res.totalPages ?? 1);
     } finally {
       setLoading(false);
     }
-  }
+  }, [page, statusFilter, debouncedSearch]);
 
   useEffect(() => {
     loadProjects();
-  }, []);
-
-  const filteredProjects = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return projects.filter((p) => {
-      if (statusFilter === 'Pending Dues' && (p.totals?.remainingBalance || 0) <= 0) {
-        return false;
-      }
-      if (statusFilter && statusFilter !== 'Pending Dues' && p.status !== statusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        (p.projectNumber || '').toLowerCase().includes(q) ||
-        (p.projectName || '').toLowerCase().includes(q) ||
-        (p.customer?.name || '').toLowerCase().includes(q) ||
-        (p.customer?.mobile || '').toLowerCase().includes(q)
-      );
-    });
-  }, [projects, search, statusFilter]);
-
-  const summaryTotals = useMemo(() => {
-    return filteredProjects.reduce(
-      (acc, p) => {
-        acc.rooms += Number(p.roomCount) || 0;
-        acc.net += Number(p.totals?.netPayable) || 0;
-        acc.paid += Number(p.totals?.totalPaid) || 0;
-        acc.balance += Number(p.totals?.remainingBalance) || 0;
-        return acc;
-      },
-      { rooms: 0, net: 0, paid: 0, balance: 0 }
-    );
-  }, [filteredProjects]);
+  }, [loadProjects]);
 
   async function handleDelete() {
     if (!deleting) return;
     await apiRequest(`/projects/${deleting._id}`, { method: 'DELETE' });
     setDeleting(null);
-    loadProjects();
+    if (projects.length === 1 && page > 1) {
+      setPage((prev) => prev - 1);
+    } else {
+      loadProjects();
+    }
   }
 
   return (
@@ -113,7 +102,10 @@ export default function ProjectsPage() {
               <button
                 key={opt.value || 'all'}
                 type="button"
-                onClick={() => setStatusFilter(opt.value)}
+                onClick={() => {
+                  setStatusFilter(opt.value);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                   statusFilter === opt.value
                     ? 'bg-slate-900 text-white'
@@ -139,9 +131,9 @@ export default function ProjectsPage() {
 
         {loading ? (
           <div className="p-10 text-center text-sm text-slate-500">Loading projects...</div>
-        ) : filteredProjects.length === 0 ? (
+        ) : projects.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
-            {projects.length === 0 ? (
+            {!statusFilter && !debouncedSearch ? (
               <>
                 No projects found. Click <strong>New Bill / Project</strong> to create one.
               </>
@@ -150,33 +142,128 @@ export default function ProjectsPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3 w-10">#</th>
-                  <th className="px-4 py-3">Bill / Job No</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Project / Site Name</th>
-                  <th className="px-4 py-3 text-center">Rooms</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Net Total</th>
-                  <th className="px-4 py-3 text-right">Paid</th>
-                  <th className="px-4 py-3 text-right">Balance</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredProjects.map((p, idx) => {
-                  const net = p.totals?.netPayable || 0;
-                  const paid = p.totals?.totalPaid || 0;
-                  const bal = p.totals?.remainingBalance || 0;
-                  return (
-                    <tr key={p._id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 text-xs text-slate-400 font-mono">
-                        {idx + 1}
-                      </td>
+          <>
+            {/* Mobile Bills List (< md) */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {projects.map((p, idx) => {
+                const net = p.totals?.netPayable || 0;
+                const paid = p.totals?.totalPaid || 0;
+                const bal = p.totals?.remainingBalance || 0;
+                const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
+                const st = PROJECT_STATUS_STYLES[p.status] || PROJECT_STATUS_STYLES.Draft;
+                return (
+                  <div key={p._id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono text-slate-400">#{rowNumber}</span>
+                          <Link
+                            to={`/projects/${p._id}`}
+                            className="font-mono text-xs font-bold text-blue-700 hover:underline"
+                          >
+                            {p.projectNumber}
+                          </Link>
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${st.text}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                            {p.status}
+                          </span>
+                        </div>
+                        <div className="font-bold text-slate-900 text-sm mt-0.5 truncate">
+                          {p.customer?.name || 'Customer'}
+                        </div>
+                        <div className="text-xs text-slate-600 truncate">{p.projectName}</div>
+                      </div>
+                      <div className="text-right text-[11px] text-slate-400 shrink-0">
+                        <div>{formatDate(p.billDate)}</div>
+                        <div className="mt-0.5">{p.roomCount || 0} rooms</div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs">
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Net Total</div>
+                        <div className="font-bold text-slate-900">{formatINR(net)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Paid</div>
+                        <div className="font-bold text-emerald-700">{formatINR(paid)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-400 font-semibold">Balance</div>
+                        <div className={`font-bold ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                          {formatINR(bal)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400 truncate">
+                        {p.customer?.mobile ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3" /> {p.customer.mobile}
+                          </span>
+                        ) : (
+                          'No mobile'
+                        )}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openPdfUrl(`/projects/${p._id}/pdf`)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                        >
+                          <FileDown className="h-3.5 w-3.5 text-slate-500" /> PDF
+                        </button>
+                        <Link
+                          to={`/projects/${p._id}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Open
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(p)}
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                          title="Delete project"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3 w-10">#</th>
+                    <th className="px-4 py-3">Bill / Job No</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Project / Site Name</th>
+                    <th className="px-4 py-3 text-center">Rooms</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Net Total</th>
+                    <th className="px-4 py-3 text-right">Paid</th>
+                    <th className="px-4 py-3 text-right">Balance</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {projects.map((p, idx) => {
+                    const net = p.totals?.netPayable || 0;
+                    const paid = p.totals?.totalPaid || 0;
+                    const bal = p.totals?.remainingBalance || 0;
+                    const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
+                    return (
+                      <tr key={p._id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 text-xs text-slate-400 font-mono">
+                          {rowNumber}
+                        </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <Link
                           to={`/projects/${p._id}`}
@@ -207,13 +294,15 @@ export default function ProjectsPage() {
                         {formatDate(p.billDate)}
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                            STATUS_BADGE[p.status] || STATUS_BADGE.Draft
-                          }`}
-                        >
-                          {p.status}
-                        </span>
+                        {(() => {
+                          const st = PROJECT_STATUS_STYLES[p.status] || PROJECT_STATUS_STYLES.Draft;
+                          return (
+                            <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${st.text}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                              {p.status}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3.5 text-right font-bold text-slate-900 whitespace-nowrap">
                         {formatINR(net)}
@@ -259,33 +348,40 @@ export default function ProjectsPage() {
                   );
                 })}
               </tbody>
-              <tfoot className="bg-slate-50 border-t border-slate-200 text-xs font-bold text-slate-700">
-                <tr>
-                  <td colSpan={4} className="px-4 py-3 text-right uppercase tracking-wide text-slate-500">
-                    Totals ({filteredProjects.length})
-                  </td>
-                  <td className="px-4 py-3 text-center text-slate-900">
-                    {summaryTotals.rooms}
-                  </td>
-                  <td colSpan={2} className="px-4 py-3" />
-                  <td className="px-4 py-3 text-right text-slate-900 whitespace-nowrap">
-                    {formatINR(summaryTotals.net)}
-                  </td>
-                  <td className="px-4 py-3 text-right text-emerald-700 whitespace-nowrap">
-                    {formatINR(summaryTotals.paid)}
-                  </td>
-                  <td
-                    className={`px-4 py-3 text-right whitespace-nowrap ${
-                      summaryTotals.balance > 0 ? 'text-rose-600' : 'text-emerald-700'
-                    }`}
-                  >
-                    {formatINR(summaryTotals.balance)}
-                  </td>
-                  <td className="px-4 py-3" />
-                </tr>
-              </tfoot>
             </table>
           </div>
+
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <div>
+              Showing{' '}
+              <span className="font-bold text-slate-900">
+                {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + projects.length}
+              </span>{' '}
+              of <span className="font-bold text-slate-900">{totalCount}</span> bills
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+              </button>
+              <span className="px-2 font-semibold text-slate-700">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                Next <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+          </>
         )}
       </div>
 

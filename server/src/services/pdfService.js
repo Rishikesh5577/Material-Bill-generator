@@ -187,7 +187,7 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
 
   const col = {
     idx: left,
-    item: left + 26,
+    item: left + 36,
     qty: left + 245,
     unit: left + 318,
     rate: left + 372,
@@ -198,8 +198,8 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
     const y = doc.y;
     drawRule(doc, y, '#334155', 0.9);
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F172A');
-    doc.text('#', col.idx + 4, y + 6, { width: 18 });
-    doc.text('Work / Category', col.item, y + 6, { width: 215 });
+    doc.text('Sr No', col.idx + 2, y + 6, { width: 32 });
+    doc.text('Work / Category', col.item, y + 6, { width: 205 });
     doc.text('Total Qty', col.qty, y + 6, { width: 65, align: 'right' });
     doc.text('Unit', col.unit + 6, y + 6, { width: 45 });
     doc.text('Rate', col.rate, y + 6, { width: 62, align: 'right' });
@@ -216,8 +216,8 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
     ensureSpace(doc, 22, renderSumHeader);
     rowNum += 1;
     const y = doc.y;
-    doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text(String(rowNum), col.idx + 4, y + 6, { width: 18 });
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(cat.categoryName, col.item, y + 5, { width: 215 });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text(String(rowNum), col.idx + 2, y + 6, { width: 32 });
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(cat.categoryName, col.item, y + 5, { width: 205 });
     doc.font('Helvetica').fontSize(9).fillColor('#334155').text(formatPdfQty(cat.totalQuantity), col.qty, y + 5, { width: 65, align: 'right' });
     doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text(cat.unitLabel || 'ft', col.unit + 6, y + 6, { width: 45 });
     doc.font('Helvetica').fontSize(9).fillColor('#334155').text(
@@ -247,8 +247,8 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
     } else if (ch.chargeType === 'percentage') {
       qtyLabel = `${ch.percentage}%`;
     }
-    doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text(String(rowNum), col.idx + 4, y + 6, { width: 18 });
-    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(ch.title, col.item, y + 5, { width: 215 });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text(String(rowNum), col.idx + 2, y + 6, { width: 32 });
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F172A').text(ch.title, col.item, y + 5, { width: 205 });
     doc.font('Helvetica').fontSize(8.5).fillColor('#475569').text(qtyLabel, col.qty, y + 6, { width: 65, align: 'right' });
     doc.font('Helvetica').fontSize(8.5).fillColor('#64748B').text('-', col.unit + 6, y + 6, { width: 45 });
     doc.font('Helvetica').fontSize(9).fillColor('#475569').text(rateLabel, col.rate, y + 5, { width: 62, align: 'right' });

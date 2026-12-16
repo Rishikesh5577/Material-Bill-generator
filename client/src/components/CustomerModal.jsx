@@ -59,7 +59,7 @@ export default function CustomerModal({ open, onClose, initialCustomer = null, o
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Enter customer name"
+            placeholder="e.g. Rishikesh Wakchaure"
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
             required
             autoFocus
@@ -74,7 +74,7 @@ export default function CustomerModal({ open, onClose, initialCustomer = null, o
             type="text"
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            placeholder="Enter mobile number"
+            placeholder="e.g. 9322330456"
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
           />
         </div>

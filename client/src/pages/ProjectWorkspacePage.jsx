@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Copy, ArrowLeft } from 'lucide-react';
+import { Plus, Pencil, Trash2, Copy, ArrowLeft, Calculator, Receipt, ChevronRight } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { formatINR } from '../utils/formatters.js';
 import MeasurementRegister from '../components/MeasurementRegister.jsx';
@@ -29,6 +29,7 @@ export default function ProjectWorkspacePage() {
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [selectedUnitId, setSelectedUnitId] = useState('');
   const [centerMode, setCenterMode] = useState('register'); // 'register' | 'invoices' | 'rates'
+  const [mobileTab, setMobileTab] = useState('measure'); // 'measure' | 'bill'
 
   const [addRoomOpen, setAddRoomOpen] = useState(false);
   const [roomName, setRoomName] = useState('');
@@ -54,6 +55,7 @@ export default function ProjectWorkspacePage() {
   useEffect(() => {
     loadSummary();
     setCenterMode('register');
+    setMobileTab('measure');
   }, [id]);
 
   if (loading) {
@@ -120,10 +122,38 @@ export default function ProjectWorkspacePage() {
   }
 
   return (
-    <div className="h-full flex flex-col lg:flex-row min-h-0">
+    <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
+      {/* Mobile Workspace Switcher (Measure vs Live Bill) */}
+      <div className="lg:hidden grid grid-cols-2 bg-[#262930] text-white text-xs font-bold shrink-0 border-b border-slate-700">
+        <button
+          type="button"
+          onClick={() => setMobileTab('measure')}
+          className={`py-2.5 px-3 flex items-center justify-center gap-1.5 border-r border-slate-700 transition-colors ${
+            mobileTab === 'measure' ? 'bg-emerald-600 text-white' : 'text-slate-300'
+          }`}
+        >
+          <Calculator className="h-3.5 w-3.5" />
+          <span>{centerMode === 'register' ? 'Measure' : centerMode === 'rates' ? 'Rates & Settings' : 'Saved Bills'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('bill')}
+          className={`py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors ${
+            mobileTab === 'bill' ? 'bg-red-600 text-white' : 'text-slate-300'
+          }`}
+        >
+          <Receipt className="h-3.5 w-3.5" />
+          <span>Bill • {formatINR(summary.totals?.netPayable || 0)}</span>
+        </button>
+      </div>
+
       {/* Column 1: Dark Rooms Sidebar (KalasPOS left dark category panel) */}
-      <aside className="w-full lg:w-56 shrink-0 bg-[#22252A] text-slate-200 flex flex-col border-r border-slate-800">
-        <div className="px-3.5 py-3 border-b border-slate-700/80 flex items-center justify-between">
+      <aside
+        className={`${
+          mobileTab === 'measure' && centerMode === 'register' ? 'flex' : 'hidden'
+        } lg:flex w-full lg:w-56 shrink-0 bg-[#22252A] text-slate-200 flex-col border-b lg:border-b-0 lg:border-r border-slate-800`}
+      >
+        <div className="px-3.5 py-2.5 lg:py-3 border-b border-slate-700/80 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Rooms / Areas
@@ -132,20 +162,50 @@ export default function ProjectWorkspacePage() {
               {summary.project.projectName}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setAddRoomOpen(true)}
-            className="rounded-md bg-emerald-500 hover:bg-emerald-600 text-white p-1.5 shrink-0"
-            title="Add Room"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {activeRoom && (
+              <div className="flex lg:hidden items-center gap-0.5 mr-1">
+                <button
+                  type="button"
+                  onClick={() => handleDuplicateRoom(activeRoom)}
+                  className="p-1.5 rounded bg-slate-800 text-slate-300"
+                  title="Duplicate Active Room"
+                >
+                  <Copy className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenameRoom({ _id: activeRoom._id, name: activeRoom.name })}
+                  className="p-1.5 rounded bg-slate-800 text-slate-300"
+                  title="Rename Active Room"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteRoom(activeRoom)}
+                  className="p-1.5 rounded bg-slate-800 text-rose-400"
+                  title="Delete Active Room"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setAddRoomOpen(true)}
+              className="rounded-md bg-emerald-500 hover:bg-emerald-600 text-white p-1.5 shrink-0"
+              title="Add Room"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex lg:flex-col overflow-x-auto lg:overflow-y-auto flex-1 divide-y divide-slate-800/70">
+        <div className="no-scrollbar flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:flex-1 divide-x lg:divide-x-0 lg:divide-y divide-slate-800/70">
           {rooms.length === 0 && (
-            <div className="p-4 text-xs text-slate-400">
-              No areas yet. Click <span className="text-emerald-400 font-bold">+</span> above to add a Room / Area.
+            <div className="p-3 lg:p-4 text-xs text-slate-400">
+              No areas yet. Tap <span className="text-emerald-400 font-bold">+</span> above to add a Room / Area.
             </div>
           )}
           {rooms.map((room) => {
@@ -154,7 +214,7 @@ export default function ProjectWorkspacePage() {
               <div
                 key={room._id}
                 onClick={() => handleSelectRoom(room)}
-                className={`group px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-2 transition-colors shrink-0 lg:shrink ${
+                className={`group px-3.5 py-2 lg:py-2.5 cursor-pointer flex items-center justify-between gap-2 transition-colors shrink-0 lg:shrink ${
                   isSel
                     ? 'bg-emerald-500 text-white font-bold'
                     : 'hover:bg-slate-800 text-slate-300'
@@ -207,7 +267,11 @@ export default function ProjectWorkspacePage() {
       </aside>
 
       {/* Column 2: Center Measurement Workspace */}
-      <section className="flex-1 min-w-0 flex flex-col bg-[#F1F5F9] overflow-hidden">
+      <section
+        className={`${
+          mobileTab === 'measure' ? 'flex' : 'hidden'
+        } lg:flex flex-1 min-w-0 min-h-0 flex-col bg-[#F1F5F9] overflow-hidden`}
+      >
         {centerMode === 'register' && (
           <MeasurementRegister
             summary={summary}
@@ -220,7 +284,7 @@ export default function ProjectWorkspacePage() {
         )}
 
         {centerMode === 'invoices' && (
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
             <button
               type="button"
               onClick={() => setCenterMode('register')}
@@ -233,7 +297,7 @@ export default function ProjectWorkspacePage() {
         )}
 
         {centerMode === 'rates' && (
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
             <button
               type="button"
               onClick={() => setCenterMode('register')}
@@ -244,17 +308,54 @@ export default function ProjectWorkspacePage() {
             <ProjectSettingsTab summary={summary} onSummaryUpdated={setSummary} />
           </div>
         )}
+
+        {/* Mobile Sticky Live Total Footer (Measure Tab) */}
+        {centerMode === 'register' && (
+          <div className="lg:hidden shrink-0 bg-[#22252A] text-white px-3.5 py-2 flex items-center justify-between gap-2 border-t border-slate-700">
+            <div className="min-w-0">
+              <div className="text-[11px] text-slate-300 truncate">
+                Total:{' '}
+                <span className="text-sm font-black text-amber-400">
+                  {formatINR(summary.totals?.netPayable || 0)}
+                </span>
+                <span className="ml-2 text-rose-400 font-bold">
+                  Bal: {formatINR(summary.totals?.remainingBalance || 0)}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileTab('bill')}
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 px-3 py-1.5 text-xs font-bold text-white"
+            >
+              <span>Bill &amp; Pay</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Column 3: Right Fixed Live Bill & Checkout Panel */}
-      <RightBillPanel
-        summary={summary}
-        activeRoom={activeRoom}
-        activeUnit={activeUnit}
-        onSummaryUpdated={setSummary}
-        onOpenRates={() => setCenterMode('rates')}
-        onOpenInvoices={() => setCenterMode('invoices')}
-      />
+      <div
+        className={`${
+          mobileTab === 'bill' ? 'flex flex-1 min-h-0' : 'hidden'
+        } lg:flex lg:flex-initial lg:min-h-0`}
+      >
+        <RightBillPanel
+          summary={summary}
+          activeRoom={activeRoom}
+          activeUnit={activeUnit}
+          onSummaryUpdated={setSummary}
+          onOpenRates={() => {
+            setCenterMode('rates');
+            setMobileTab('measure');
+          }}
+          onOpenInvoices={() => {
+            setCenterMode('invoices');
+            setMobileTab('measure');
+          }}
+        />
+      </div>
 
       {/* Room Modals */}
       <Modal open={addRoomOpen} onClose={() => setAddRoomOpen(false)} title="Add Room / Area">

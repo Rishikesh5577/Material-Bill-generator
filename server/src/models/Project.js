@@ -76,4 +76,6 @@ const projectSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+projectSchema.index({ isDeleted: 1, status: 1, createdAt: -1 });
+
 export const Project = mongoose.model('Project', projectSchema);

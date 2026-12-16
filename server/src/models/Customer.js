@@ -12,5 +12,6 @@ const customerSchema = new mongoose.Schema(
 );
 
 customerSchema.index({ name: 'text', mobile: 'text' });
+customerSchema.index({ isDeleted: 1, createdAt: -1 });
 
 export const Customer = mongoose.model('Customer', customerSchema);

@@ -62,7 +62,7 @@ export default function SettingsPage() {
       </div>
 
       <form onSubmit={handleSave} className="space-y-5">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
           <h2 className="font-bold text-slate-900">Business Details (Shown on Bills & PDFs)</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -89,6 +89,7 @@ export default function SettingsPage() {
                 type="text"
                 value={form.phone || ''}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="e.g. 9322330456"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -122,7 +123,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
           <h2 className="font-bold text-slate-900">Default Calculation & UI Preferences</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -188,7 +189,7 @@ export default function SettingsPage() {
       </form>
 
       {/* Multi-user Security & Backup */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Shield className="h-5 w-5 text-blue-800" />

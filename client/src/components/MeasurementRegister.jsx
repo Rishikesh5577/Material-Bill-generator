@@ -141,11 +141,11 @@ function ActiveEntryBar({
   return (
     <div className="rounded-xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
       {/* Category Dropdown Header */}
-      <div className="@container flex flex-wrap items-center justify-between gap-2.5 bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[210px]">
+      <div className="@container flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 bg-slate-50 border-b border-slate-200 px-2.5 sm:px-4 py-2 sm:py-3">
+        <div className="flex items-center sm:flex-wrap gap-1.5 sm:gap-2 flex-1 min-w-0 sm:min-w-[210px]">
           <label
             htmlFor="active-category-select"
-            className="text-xs font-bold uppercase tracking-wide text-slate-600 shrink-0"
+            className="hidden sm:inline text-xs font-bold uppercase tracking-wide text-slate-600 shrink-0"
           >
             Category
           </label>
@@ -159,7 +159,7 @@ function ActiveEntryBar({
               }
               onSelectGroup(e.target.value);
             }}
-            className="flex-1 min-w-[150px] @lg:flex-initial @lg:min-w-[220px] max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 shadow-2xs focus:border-slate-800 focus:outline-none cursor-pointer"
+            className="flex-1 min-w-0 sm:min-w-[150px] @lg:flex-initial @lg:min-w-[220px] max-w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold text-slate-900 shadow-2xs focus:border-slate-800 focus:outline-none cursor-pointer"
           >
             {unitGroups.map((g) => (
               <option key={g._id} value={g._id}>
@@ -172,23 +172,28 @@ function ActiveEntryBar({
           <button
             type="button"
             onClick={onOpenAddCategory}
-            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white hover:border-red-500 px-3 py-2 text-xs font-bold text-slate-600 hover:text-red-600 transition-colors shrink-0"
+            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white hover:border-red-500 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-slate-600 hover:text-red-600 transition-colors shrink-0 whitespace-nowrap"
             title="Add another work category to this unit"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Category
+            <Plus className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Cat</span>
+            <span className="hidden sm:inline">Add Category</span>
           </button>
         </div>
 
         {/* Editable Rate Pill */}
         <div className="flex items-center gap-1.5 shrink-0">
           {editingRate ? (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1">
-              <span className="text-xs text-slate-500 font-semibold">Rate ₹:</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 sm:px-2.5 py-1">
+              <span className="text-[11px] sm:text-xs text-slate-500 font-semibold">
+                <span className="sm:hidden">₹:</span>
+                <span className="hidden sm:inline">Rate ₹:</span>
+              </span>
               <input
                 type="number"
                 value={rateVal}
                 onChange={(e) => setRateVal(e.target.value)}
-                className="w-20 rounded border border-slate-300 px-2 py-0.5 text-xs font-mono bg-white"
+                className="w-16 sm:w-20 rounded border border-slate-300 px-2 py-0.5 text-xs font-mono bg-white"
               />
               <button type="button" onClick={saveRate} className="text-emerald-700 p-0.5" title="Save rate">
                 <Check className="h-4 w-4" />
@@ -201,10 +206,13 @@ function ActiveEntryBar({
             <button
               type="button"
               onClick={() => setEditingRate(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900 whitespace-nowrap"
               title="Click to edit rate for this category"
             >
-              <span>Rate: {formatINR(group.rateSnapshot)}/{group.unitLabelSnapshot || 'ft'}</span>
+              <span>
+                <span className="hidden sm:inline">Rate: </span>
+                {formatINR(group.rateSnapshot)}/{group.unitLabelSnapshot || 'ft'}
+              </span>
               <Pencil className="h-3 w-3 text-slate-400" />
             </button>
           )}
@@ -218,7 +226,7 @@ function ActiveEntryBar({
           e.preventDefault();
           submitRow(false);
         }}
-        className="@container p-3 sm:p-4 space-y-2.5"
+        className="@container p-2.5 sm:p-4 space-y-2 sm:space-y-2.5"
       >
         {error && (
           <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5 text-xs text-rose-700 font-medium">
@@ -226,13 +234,13 @@ function ActiveEntryBar({
           </div>
         )}
 
-        <div className="flex flex-wrap items-start gap-2.5 sm:gap-3">
+        <div className="flex flex-wrap items-start gap-2 sm:gap-3">
           {/* Measurement Inputs Group */}
-          <div className="flex items-start gap-1.5 sm:gap-2 flex-1 min-w-[min(100%,230px)] @2xl:flex-initial">
+          <div className="flex items-start gap-1.5 sm:gap-2 flex-1 min-w-[min(100%,155px)] sm:min-w-[min(100%,230px)] @2xl:flex-initial">
             {isDimensionType && (
               <>
-                <div className="flex-1 min-w-0 @2xl:w-24 @3xl:w-28 @2xl:flex-initial">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4 truncate">
+                <div className="flex-1 min-w-[74px] sm:min-w-0 @2xl:w-24 @3xl:w-28 @2xl:flex-initial">
+                  <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4 truncate">
                     Length (Ft.In)
                   </label>
                   <input
@@ -243,11 +251,11 @@ function ActiveEntryBar({
                     onChange={(e) => setLengthInput(e.target.value)}
                     placeholder="e.g. 2.9"
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                   />
                   {lenPreview && (
                     <div
-                      className={`text-[11px] mt-1 font-semibold ${
+                      className={`text-[10px] sm:text-[11px] mt-0.5 sm:mt-1 font-semibold ${
                         lenPreview.valid ? 'text-emerald-700' : 'text-rose-600'
                       }`}
                     >
@@ -258,11 +266,11 @@ function ActiveEntryBar({
 
                 {calcType === 'length_width' && (
                   <>
-                    <span className="mt-5 inline-flex h-[38px] items-center text-slate-400 font-bold text-sm sm:text-base shrink-0">
+                    <span className="mt-4 sm:mt-5 inline-flex h-[34px] sm:h-[38px] items-center text-slate-400 font-bold text-sm sm:text-base shrink-0">
                       ×
                     </span>
-                    <div className="flex-1 min-w-0 @2xl:w-24 @3xl:w-28 @2xl:flex-initial">
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4 truncate">
+                    <div className="flex-1 min-w-[74px] sm:min-w-0 @2xl:w-24 @3xl:w-28 @2xl:flex-initial">
+                      <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4 truncate">
                         Width (Ft.In)
                       </label>
                       <input
@@ -272,11 +280,11 @@ function ActiveEntryBar({
                         onChange={(e) => setWidthInput(e.target.value)}
                         placeholder="e.g. 2.8"
                         required
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                       />
                       {widPreview && (
                         <div
-                          className={`text-[11px] mt-1 font-semibold ${
+                          className={`text-[10px] sm:text-[11px] mt-0.5 sm:mt-1 font-semibold ${
                             widPreview.valid ? 'text-emerald-700' : 'text-rose-600'
                           }`}
                         >
@@ -287,13 +295,14 @@ function ActiveEntryBar({
                   </>
                 )}
 
-                <span className="mt-5 inline-flex h-[38px] items-center text-slate-400 font-bold text-sm sm:text-base shrink-0">
+                <span className="mt-4 sm:mt-5 inline-flex h-[34px] sm:h-[38px] items-center text-slate-400 font-bold text-sm sm:text-base shrink-0">
                   ×
                 </span>
 
-                <div className="w-[66px] sm:w-[74px] shrink-0">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4 truncate">
-                    Nag (Qty)
+                <div className="w-[52px] sm:w-[74px] shrink-0">
+                  <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4 truncate">
+                    <span className="sm:hidden">Nag</span>
+                    <span className="hidden sm:inline">Nag (Qty)</span>
                   </label>
                   <input
                     type="number"
@@ -301,15 +310,15 @@ function ActiveEntryBar({
                     min="0"
                     value={nag}
                     onChange={(e) => setNag(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                   />
                 </div>
               </>
             )}
 
             {calcType === 'manual_measurement' && (
-              <div className="flex-1 min-w-[140px] @2xl:w-44 @2xl:flex-initial">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4">
+              <div className="flex-1 min-w-[110px] sm:min-w-[140px] @2xl:w-44 @2xl:flex-initial">
+                <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4">
                   Measurement Value
                 </label>
                 <input
@@ -321,14 +330,14 @@ function ActiveEntryBar({
                   onChange={(e) => setManualValue(e.target.value)}
                   placeholder="e.g. 19.66"
                   required
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                 />
               </div>
             )}
 
             {calcType === 'quantity_rate' && (
-              <div className="flex-1 min-w-[120px] @2xl:w-36 @2xl:flex-initial">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4">
+              <div className="flex-1 min-w-[96px] sm:min-w-[120px] @2xl:w-36 @2xl:flex-initial">
+                <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4">
                   Count (No.)
                 </label>
                 <input
@@ -340,14 +349,14 @@ function ActiveEntryBar({
                   onChange={(e) => setNag(e.target.value)}
                   placeholder="e.g. 10"
                   required
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                 />
               </div>
             )}
 
             {calcType === 'manual_amount' && (
-              <div className="flex-1 min-w-[140px] @2xl:w-44 @2xl:flex-initial">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1 leading-4">
+              <div className="flex-1 min-w-[110px] sm:min-w-[140px] @2xl:w-44 @2xl:flex-initial">
+                <label className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4">
                   Amount (₹)
                 </label>
                 <input
@@ -358,30 +367,30 @@ function ActiveEntryBar({
                   value={manualAmount}
                   onChange={(e) => setManualAmount(e.target.value)}
                   required
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono focus:border-slate-800 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                 />
               </div>
             )}
           </div>
 
-          {/* Live Total Preview + Action Buttons Group (kept together so buttons never orphan alone) */}
-          <div className="flex flex-wrap @sm:flex-nowrap items-start justify-between gap-2.5 flex-1 min-w-[min(100%,265px)]">
-            <div className="flex items-start gap-2 flex-1 min-w-[120px] @2xl:flex-initial">
-              <span className="mt-5 inline-flex h-[38px] items-center text-slate-400 font-bold text-base shrink-0">
+          {/* Live Total Preview + Action Buttons Group */}
+          <div className="contents sm:flex sm:flex-wrap @sm:flex-nowrap sm:items-start sm:justify-between sm:gap-2.5 sm:flex-1 sm:min-w-[min(100%,265px)]">
+            <div className="flex items-start gap-1.5 sm:gap-2 flex-1 min-w-[96px] sm:min-w-[120px] @2xl:flex-initial">
+              <span className="mt-4 sm:mt-5 inline-flex h-[34px] sm:h-[38px] items-center text-slate-400 font-bold text-sm sm:text-base shrink-0">
                 =
               </span>
-              <div className="flex-1 min-w-[100px]">
-                <span className="block text-[11px] font-bold text-slate-600 mb-1 leading-4">
+              <div className="flex-1 min-w-[80px] sm:min-w-[100px]">
+                <span className="block text-[10px] sm:text-[11px] font-bold text-slate-600 mb-0.5 sm:mb-1 leading-4">
                   Total
                 </span>
-                <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 min-h-[38px] flex items-center whitespace-nowrap">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 px-2 sm:px-3 py-1.5 sm:py-2 min-h-[34px] sm:min-h-[38px] flex items-center whitespace-nowrap overflow-hidden">
                   {liveResult !== null ? (
-                    <span className="text-sm font-extrabold text-slate-900 font-mono">
+                    <span className="text-xs sm:text-sm font-extrabold text-slate-900 font-mono truncate">
                       {calcType === 'manual_amount'
                         ? formatINR(liveResult)
                         : `${formatQty(liveResult)} ${group.unitLabelSnapshot || 'ft'}`}
                       {calcType !== 'manual_amount' && liveAmount !== null && (
-                        <span className="ml-1.5 text-xs font-sans font-semibold text-slate-500">
+                        <span className="ml-1 sm:ml-1.5 text-[11px] sm:text-xs font-sans font-semibold text-slate-500">
                           ({formatINR(liveAmount)})
                         </span>
                       )}
@@ -393,11 +402,11 @@ function ActiveEntryBar({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full @sm:w-auto @sm:mt-5 shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto sm:mt-5 shrink-0">
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 @sm:flex-initial justify-center rounded-lg border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-sm font-bold text-white flex items-center gap-1.5 disabled:opacity-60 shadow-xs whitespace-nowrap"
+                className="sm:flex-initial justify-center rounded-lg border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5 disabled:opacity-60 shadow-xs whitespace-nowrap"
               >
                 <Plus className="h-4 w-4" />
                 Add
@@ -406,7 +415,7 @@ function ActiveEntryBar({
                 type="button"
                 disabled={submitting}
                 onClick={() => submitRow(true)}
-                className="flex-1 @sm:flex-initial justify-center rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 hover:text-white px-3 py-2 text-sm font-bold text-rose-700 flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="sm:flex-initial justify-center rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 hover:text-white px-3 py-2 text-xs sm:text-sm font-bold text-rose-700 flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 <MinusCircle className="h-4 w-4" />
                 Deduct
@@ -618,8 +627,8 @@ export default function MeasurementRegister({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Top Bar: Units Selector + Filter */}
-      <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 shrink-0">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
           {(activeRoom.units || []).map((unit) => {
             const isSel = activeUnit?._id === unit._id;
             return (
@@ -627,7 +636,7 @@ export default function MeasurementRegister({
                 key={unit._id}
                 type="button"
                 onClick={() => onSelectUnit(unit._id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
                   isSel
                     ? 'bg-[#262930] text-white shadow-2xs'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -647,14 +656,14 @@ export default function MeasurementRegister({
               setUnitName(`Unit ${(activeRoom.units?.length || 0) + 1}`);
               setAddUnitOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-red-400 px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+            className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-lg border border-dashed border-red-400 px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
           >
             <Plus className="h-3.5 w-3.5" /> Add Unit
           </button>
         </div>
 
         {activeUnit && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() =>
@@ -681,7 +690,7 @@ export default function MeasurementRegister({
       </div>
 
       {/* Scrollable Center Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
         {!activeUnit ? (
           <div className="rounded-xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
             Click <strong>+ Add Unit</strong> above to add a Window, Door Frame, Wall, or Floor to{' '}
@@ -727,11 +736,11 @@ export default function MeasurementRegister({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5 text-[11px] font-semibold">
+                <div className="no-scrollbar flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5 text-[11px] font-semibold overflow-x-auto max-w-full">
                   <button
                     type="button"
                     onClick={() => setTableScope('unit_all')}
-                    className={`rounded-md px-2.5 py-1 ${
+                    className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                       tableScope === 'unit_all'
                         ? 'bg-[#262930] text-white'
                         : 'text-slate-600 hover:bg-slate-100'
@@ -743,7 +752,7 @@ export default function MeasurementRegister({
                     <button
                       type="button"
                       onClick={() => setTableScope('selected_cat')}
-                      className={`rounded-md px-2.5 py-1 ${
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                         tableScope === 'selected_cat'
                           ? 'bg-[#262930] text-white'
                           : 'text-slate-600 hover:bg-slate-100'
@@ -756,7 +765,7 @@ export default function MeasurementRegister({
                     <button
                       type="button"
                       onClick={() => setTableScope('room_all')}
-                      className={`rounded-md px-2.5 py-1 ${
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                         tableScope === 'room_all'
                           ? 'bg-[#262930] text-white'
                           : 'text-slate-600 hover:bg-slate-100'
@@ -773,8 +782,204 @@ export default function MeasurementRegister({
                   No measurements added yet. Pick a category card above, enter Length &amp; Nag, and click <strong>Add</strong>.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
+                <>
+                  {/* Mobile Ledger Cards (< sm) */}
+                  <div className="sm:hidden divide-y divide-slate-100">
+                    {ledgerRows.map((row, idx) => {
+                      const isEditing = editingRow?._id === row._id;
+                      if (isEditing) {
+                        return (
+                          <div key={row._id} className="p-3 bg-amber-50/70 space-y-2.5 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-slate-800">
+                                #{idx + 1} · {row.categoryName}
+                              </span>
+                              <label className="inline-flex items-center gap-1 text-rose-700 font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={editDraft.isDeduction}
+                                  onChange={(e) =>
+                                    setEditDraft({ ...editDraft, isDeduction: e.target.checked })
+                                  }
+                                />
+                                Deduct
+                              </label>
+                            </div>
+                            <div className="flex flex-wrap gap-2 items-center">
+                              {(row.calcType === 'feet_inches_nag' || row.calcType === 'length_width') &&
+                              (row.lengthInput || editDraft.lengthInput) ? (
+                                <>
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={editDraft.lengthInput}
+                                    onChange={(e) =>
+                                      setEditDraft({ ...editDraft, lengthInput: e.target.value })
+                                    }
+                                    className="flex-1 min-w-[70px] rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                                    placeholder="Len"
+                                  />
+                                  {row.calcType === 'length_width' && (
+                                    <input
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={editDraft.widthInput}
+                                      onChange={(e) =>
+                                        setEditDraft({ ...editDraft, widthInput: e.target.value })
+                                      }
+                                      className="flex-1 min-w-[70px] rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                                      placeholder="Wid"
+                                    />
+                                  )}
+                                  <input
+                                    type="number"
+                                    step="any"
+                                    value={editDraft.nag}
+                                    onChange={(e) => setEditDraft({ ...editDraft, nag: e.target.value })}
+                                    className="w-20 rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                                    placeholder="Nag"
+                                  />
+                                </>
+                              ) : row.calcType === 'quantity_rate' ? (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  value={editDraft.nag}
+                                  onChange={(e) => setEditDraft({ ...editDraft, nag: e.target.value })}
+                                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                                />
+                              ) : (
+                                <input
+                                  type="number"
+                                  step="any"
+                                  value={
+                                    row.calcType === 'manual_amount'
+                                      ? editDraft.manualAmount
+                                      : editDraft.manualValue
+                                  }
+                                  onChange={(e) =>
+                                    setEditDraft({
+                                      ...editDraft,
+                                      [row.calcType === 'manual_amount' ? 'manualAmount' : 'manualValue']:
+                                        e.target.value,
+                                    })
+                                  }
+                                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs"
+                                />
+                              )}
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingRow(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => saveEditRow(row.groupId, row._id)}
+                                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                              >
+                                Save
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      let expr = '';
+                      if (row.calcType === 'feet_inches_nag') {
+                        expr = row.lengthInput
+                          ? `${row.lengthInput}${
+                              row.widthInput && row.widthInput !== '1' ? ` × ${row.widthInput}` : ''
+                            } × ${row.nag} no`
+                          : `${row.manualValue} (direct)`;
+                      } else if (row.calcType === 'length_width') {
+                        expr = row.lengthInput
+                          ? `${row.lengthInput} × ${row.widthInput}${
+                              Number(row.nag) !== 1 ? ` × ${row.nag} no` : ''
+                            }`
+                          : `${row.manualValue} (direct)`;
+                      } else if (row.calcType === 'quantity_rate') {
+                        expr = `${row.nag} no`;
+                      } else if (row.calcType === 'manual_measurement') {
+                        expr = `${row.manualValue}`;
+                      } else {
+                        expr = 'Lump-sum';
+                      }
+
+                      return (
+                        <div
+                          key={row._id}
+                          className={`p-3 flex items-center justify-between gap-2 text-xs ${
+                            row.isDeduction ? 'bg-rose-50/70' : ''
+                          }`}
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-mono text-slate-400">#{idx + 1}</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedGroupId(row.groupId)}
+                                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-bold ${row.badgeClass}`}
+                              >
+                                {row.categoryName}
+                              </button>
+                              {row.isDeduction && (
+                                <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                                  DEDUCT
+                                </span>
+                              )}
+                              {tableScope === 'room_all' && (
+                                <span className="text-[11px] text-slate-500 font-medium">
+                                  · {row.unitName}
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-slate-700">{expr}</div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="text-right">
+                              <div
+                                className={`font-mono font-bold ${
+                                  row.isDeduction ? 'text-rose-700' : 'text-slate-900'
+                                }`}
+                              >
+                                {row.calcType === 'manual_amount'
+                                  ? '-'
+                                  : `${formatQty(row.computedQuantity)} ${row.unitLabel}`}
+                              </div>
+                              <div className="font-bold text-slate-800">{formatINR(row.computedAmount)}</div>
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => startEditRow(row)}
+                                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                                title="Edit row"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteRow(row.groupId, row._id)}
+                                className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                                title="Delete row"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Ledger Table (sm+) */}
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-xs text-left">
                     <thead className="bg-white text-slate-500 border-b border-slate-100 uppercase">
                       <tr>
                         <th className="px-4 py-2 w-8">#</th>
@@ -967,6 +1172,7 @@ export default function MeasurementRegister({
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
           </>

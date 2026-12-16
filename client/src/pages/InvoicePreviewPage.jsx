@@ -95,7 +95,7 @@ export default function InvoicePreviewPage() {
         </div>
       </div>
 
-      <div className="print-sheet mx-auto max-w-4xl rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="print-sheet mx-auto max-w-4xl rounded-2xl bg-white border border-slate-200 p-4 sm:p-8 shadow-sm space-y-6">
         {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b-2 border-slate-900 pb-4">
           <div>
@@ -146,7 +146,7 @@ export default function InvoicePreviewPage() {
             <table className="w-full text-sm">
               <thead className="border-b-2 border-slate-800 text-xs uppercase text-slate-700">
                 <tr>
-                  <th className="py-2 px-3 text-left w-10">#</th>
+                  <th className="py-2 px-3 text-left w-14 whitespace-nowrap">Sr No</th>
                   <th className="py-2 px-3 text-left">Work / Category</th>
                   <th className="py-2 px-3 text-right">Total Qty</th>
                   <th className="py-2 px-3 text-right">Rate</th>

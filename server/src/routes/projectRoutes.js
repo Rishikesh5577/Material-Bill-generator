@@ -17,36 +17,114 @@ router.get('/', async (req, res, next) => {
   try {
     const filter = { isDeleted: false };
     if (req.query.customerId) filter.customerId = req.query.customerId;
-    if (req.query.status) filter.status = req.query.status;
 
-    const projects = await Project.find(filter)
-      .populate('customerId', 'name mobile address')
-      .sort({ createdAt: -1 })
-      .lean();
+    const statusParam = String(req.query.status || '').trim();
+    const isPendingDues = statusParam === 'Pending Dues';
+    if (statusParam && !isPendingDues) {
+      filter.status = statusParam;
+    }
 
     const search = String(req.query.q || '').trim().toLowerCase();
-    const filtered = search
-      ? projects.filter(
-          (p) =>
-            p.projectName.toLowerCase().includes(search) ||
-            p.projectNumber.toLowerCase().includes(search) ||
-            (p.customerId?.name || '').toLowerCase().includes(search)
-        )
-      : projects;
+    const isLite = req.query.lite === 'true';
+    const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
 
-    const withSummaries = await Promise.all(
-      filtered.map(async (p) => {
-        const summary = await computeScopeSummary({ projectId: p._id });
-        return {
-          ...p,
+    let pagedProjects = [];
+    let totalCount = 0;
+
+    if (!search && !isPendingDues && hasPagination) {
+      totalCount = await Project.countDocuments(filter);
+      pagedProjects = await Project.find(filter)
+        .populate('customerId', 'name mobile address')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean();
+    } else {
+      const projects = await Project.find(filter)
+        .populate('customerId', 'name mobile address')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const filtered = search
+        ? projects.filter(
+            (p) =>
+              p.projectName.toLowerCase().includes(search) ||
+              p.projectNumber.toLowerCase().includes(search) ||
+              (p.customerId?.name || '').toLowerCase().includes(search) ||
+              (p.customerId?.mobile || '').toLowerCase().includes(search)
+          )
+        : projects;
+
+      if (isPendingDues) {
+        const withAllSummaries = await Promise.all(
+          filtered.map(async (p) => {
+            const summary = await computeScopeSummary({ projectId: p._id });
+            return {
+              ...p,
+              customer: p.customerId,
+              totals: summary.totals,
+              roomCount: summary.rooms.length,
+            };
+          })
+        );
+        const pendingOnly = withAllSummaries.filter((p) => (p.totals?.remainingBalance || 0) > 0);
+        if (!hasPagination) {
+          return res.json(pendingOnly);
+        }
+        totalCount = pendingOnly.length;
+        const startIdx = (page - 1) * limit;
+        return res.json({
+          items: pendingOnly.slice(startIdx, startIdx + limit),
+          page,
+          limit,
+          totalCount,
+          totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+        });
+      }
+
+      totalCount = filtered.length;
+      if (hasPagination) {
+        const startIdx = (page - 1) * limit;
+        pagedProjects = filtered.slice(startIdx, startIdx + limit);
+      } else {
+        pagedProjects = filtered;
+      }
+    }
+
+    const resultItems = isLite
+      ? pagedProjects.map((p) => ({
+          _id: p._id,
+          projectNumber: p.projectNumber,
+          projectName: p.projectName,
+          status: p.status,
+          billDate: p.billDate,
           customer: p.customerId,
-          totals: summary.totals,
-          roomCount: summary.rooms.length,
-        };
-      })
-    );
+        }))
+      : await Promise.all(
+          pagedProjects.map(async (p) => {
+            const summary = await computeScopeSummary({ projectId: p._id });
+            return {
+              ...p,
+              customer: p.customerId,
+              totals: summary.totals,
+              roomCount: summary.rooms.length,
+            };
+          })
+        );
 
-    return res.json(withSummaries);
+    if (hasPagination) {
+      return res.json({
+        items: resultItems,
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      });
+    }
+
+    return res.json(resultItems);
   } catch (err) {
     return next(err);
   }
