@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Layers,
   Settings,
+  Shield,
   Calculator,
   Plus,
   Search,
@@ -17,7 +18,7 @@ import { apiRequest } from '../api/client.js';
 import ProjectModal from './ProjectModal.jsx';
 
 export default function Layout() {
-  const { settings, user, hasToken, logout } = useApp();
+  const { settings, user, canAccessPage, hasToken, logout } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [projects, setProjects] = useState([]);
@@ -26,7 +27,13 @@ export default function Layout() {
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [newBillOpen, setNewBillOpen] = useState(false);
 
+  const canProjectSearch = canAccessPage('terminal') || canAccessPage('projects');
+
   useEffect(() => {
+    if (!canProjectSearch) {
+      setProjects([]);
+      return undefined;
+    }
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ lite: 'true', limit: '20' });
       if (searchQuery.trim()) params.set('q', searchQuery.trim());
@@ -35,7 +42,7 @@ export default function Layout() {
         .catch(() => {});
     }, searchQuery ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, canProjectSearch]);
 
   const filteredProjects = searchQuery.trim()
     ? projects.filter(
@@ -46,20 +53,24 @@ export default function Layout() {
       )
     : projects.slice(0, 6);
 
-  const navItems = [
-    { to: '/', title: 'Dashboard', shortLabel: 'Home', icon: Gauge, end: true },
+  const allNavItems = [
+    { pageKey: 'dashboard', to: '/', title: 'Dashboard', shortLabel: 'Home', icon: Gauge, end: true },
     {
+      pageKey: 'terminal',
       to: projects[0] ? `/projects/${projects[0]._id}` : '/projects',
       title: 'Billing Terminal',
       shortLabel: 'Terminal',
       icon: Calculator,
       matchPrefix: '/projects/',
     },
-    { to: '/projects', title: 'All Bills & Projects', shortLabel: 'Bills', icon: FolderKanban, end: true },
-    { to: '/customers', title: 'Customers', shortLabel: 'Clients', icon: Users },
-    { to: '/categories', title: 'Categories & Rates', shortLabel: 'Rates', icon: Layers },
-    { to: '/settings', title: 'Settings', shortLabel: 'Settings', icon: Settings },
+    { pageKey: 'projects', to: '/projects', title: 'All Bills & Projects', shortLabel: 'Bills', icon: FolderKanban, end: true },
+    { pageKey: 'customers', to: '/customers', title: 'Customers', shortLabel: 'Clients', icon: Users },
+    { pageKey: 'categories', to: '/categories', title: 'Categories & Rates', shortLabel: 'Rates', icon: Layers },
+    { pageKey: 'settings', to: '/settings', title: 'Settings', shortLabel: 'Settings', icon: Settings },
+    { pageKey: 'access-control', to: '/access-control', title: 'Access Control', shortLabel: 'Access', icon: Shield },
   ];
+
+  const navItems = allNavItems.filter((item) => canAccessPage(item.pageKey));
 
   const isTerminalPage =
     location.pathname.startsWith('/projects/') && location.pathname.split('/').length === 3;
@@ -76,16 +87,19 @@ export default function Layout() {
             <div className="font-extrabold text-slate-900 text-sm sm:text-base tracking-tight truncate max-w-[130px] sm:max-w-none">
               {settings?.businessName || 'MeasureBill'}
             </div>
-            <button
-              type="button"
-              onClick={() => setNewBillOpen(true)}
-              className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 text-white px-2.5 sm:px-3 py-1.5 text-xs font-bold shadow-xs shrink-0"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>New Bill</span>
-            </button>
+            {canAccessPage('terminal') && (
+              <button
+                type="button"
+                onClick={() => setNewBillOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 text-white px-2.5 sm:px-3 py-1.5 text-xs font-bold shadow-xs shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>New Bill</span>
+              </button>
+            )}
 
             {/* Desktop Quick Bill / Customer Switcher */}
+            {canProjectSearch && (
             <div className="relative hidden md:block w-72">
               <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input
@@ -125,36 +139,45 @@ export default function Layout() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileSearchOpen((v) => !v)}
-              className={`md:hidden rounded-lg p-2 border ${
-                mobileSearchOpen
-                  ? 'bg-red-50 text-red-600 border-red-200'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}
-              title="Search bills & customers"
-              aria-label="Search bills & customers"
-            >
-              {mobileSearchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-            </button>
+            {canProjectSearch && (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                className={`md:hidden rounded-lg p-2 border ${
+                  mobileSearchOpen
+                    ? 'bg-red-50 text-red-600 border-red-200'
+                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}
+                title="Search bills & customers"
+                aria-label="Search bills & customers"
+              >
+                {mobileSearchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+              </button>
+            )}
 
             <div className="hidden sm:flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              {user?.name || 'Owner'}
+              <span>{user?.name || 'Owner'}</span>
+              {user?.role && !user?.isLocalMode && (
+                <span className="text-[10px] uppercase text-emerald-600 font-semibold">
+                  ({user.role})
+                </span>
+              )}
             </div>
 
-            {settings?.requireAuth && hasToken && (
+            {(settings?.requireAuth || hasToken) && (
               <button
                 type="button"
                 onClick={logout}
                 title="Logout"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Logout</span>
               </button>
             )}
           </div>
@@ -239,26 +262,28 @@ export default function Layout() {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="no-print md:hidden shrink-0 bg-white border-t border-slate-200 grid grid-cols-6 pb-[env(safe-area-inset-bottom)] z-30">
-        {navItems.map((item) => {
-          const customActive = item.matchPrefix && location.pathname.startsWith(item.matchPrefix);
-          return (
-            <NavLink
-              key={item.title}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
-                  isActive || customActive ? 'text-red-600' : 'text-slate-500'
-                }`
-              }
-            >
-              <item.icon className="h-4.5 w-4.5" />
-              <span className="truncate max-w-full">{item.shortLabel}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
+      {navItems.length > 0 && (
+        <nav className="no-print md:hidden shrink-0 bg-white border-t border-slate-200 flex items-center justify-around pb-[env(safe-area-inset-bottom)] z-30">
+          {navItems.map((item) => {
+            const customActive = item.matchPrefix && location.pathname.startsWith(item.matchPrefix);
+            return (
+              <NavLink
+                key={item.title}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex-1 min-w-0 py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
+                    isActive || customActive ? 'text-red-600' : 'text-slate-500'
+                  }`
+                }
+              >
+                <item.icon className="h-4.5 w-4.5" />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      )}
 
       <ProjectModal
         open={newBillOpen}

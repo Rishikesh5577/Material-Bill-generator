@@ -82,7 +82,7 @@ export default function CustomersPage() {
             setEditing(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 shadow-xs shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 shadow-xs shrink-0"
         >
           <Plus className="h-4 w-4" />
           Add Customer

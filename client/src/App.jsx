@@ -10,10 +10,42 @@ import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectWorkspacePage from './pages/ProjectWorkspacePage.jsx';
 import CategoriesPage from './pages/CategoriesPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import AccessControlPage from './pages/AccessControlPage.jsx';
 import InvoicePreviewPage from './pages/InvoicePreviewPage.jsx';
 
+function RequirePage({ pageKey, anyOf = null, children }) {
+  const { canAccessPage, firstAllowedPath } = useApp();
+  const allowed = anyOf
+    ? anyOf.some((k) => canAccessPage(k))
+    : canAccessPage(pageKey);
+
+  if (!allowed) {
+    return <Navigate to={firstAllowedPath} replace />;
+  }
+  return children;
+}
+
+function NoAccessPage() {
+  const { logout } = useApp();
+  return (
+    <div className="max-w-md mx-auto mt-16 rounded-2xl bg-white border border-slate-200 p-6 text-center space-y-3 shadow-xs">
+      <h2 className="text-lg font-extrabold text-slate-900">No Page Access Assigned</h2>
+      <p className="text-xs text-slate-500">
+        Your staff account currently has no pages enabled. Please ask your Admin to assign page permissions in Access Control.
+      </p>
+      <button
+        type="button"
+        onClick={logout}
+        className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+      >
+        Logout
+      </button>
+    </div>
+  );
+}
+
 function AppRoutes() {
-  const { loading, authRequired } = useApp();
+  const { loading, authRequired, firstAllowedPath } = useApp();
 
   if (loading) {
     return (
@@ -30,15 +62,80 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Layout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="customers" element={<CustomersPage />} />
-        <Route path="customers/:id" element={<CustomerDetailPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="projects/:id" element={<ProjectWorkspacePage />} />
-        <Route path="categories" element={<CategoriesPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="invoices/:id" element={<InvoicePreviewPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          index
+          element={
+            <RequirePage pageKey="dashboard">
+              <DashboardPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="customers"
+          element={
+            <RequirePage pageKey="customers">
+              <CustomersPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="customers/:id"
+          element={
+            <RequirePage pageKey="customers">
+              <CustomerDetailPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="projects"
+          element={
+            <RequirePage pageKey="projects">
+              <ProjectsPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="projects/:id"
+          element={
+            <RequirePage pageKey="terminal">
+              <ProjectWorkspacePage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="categories"
+          element={
+            <RequirePage pageKey="categories">
+              <CategoriesPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <RequirePage pageKey="settings">
+              <SettingsPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="access-control"
+          element={
+            <RequirePage pageKey="access-control">
+              <AccessControlPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="invoices/:id"
+          element={
+            <RequirePage anyOf={['terminal', 'projects', 'customers']}>
+              <InvoicePreviewPage />
+            </RequirePage>
+          }
+        />
+        <Route path="no-access" element={<NoAccessPage />} />
+        <Route path="*" element={<Navigate to={firstAllowedPath} replace />} />
       </Route>
     </Routes>
   );

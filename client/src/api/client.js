@@ -1,10 +1,15 @@
 let authToken = '';
+let unauthorizedHandler = null;
 const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
 
 try {
   localStorage.removeItem('mb_auth_token');
 } catch {
   // Ignore storage access errors
+}
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
 }
 
 export function getApiUrl(path) {
@@ -20,7 +25,7 @@ export function setStoredToken(token) {
   authToken = token || '';
 }
 
-export async function apiRequest(path, { method = 'GET', body } = {}) {
+export async function apiRequest(path, { method = 'GET', body, skipUnauthorizedHandler = false } = {}) {
   const headers = {};
   const token = getStoredToken();
   if (token) {
@@ -33,11 +38,15 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
   const res = await fetch(getApiUrl(path), {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   if (res.status === 401) {
     const data = await res.json().catch(() => ({}));
+    if (!skipUnauthorizedHandler && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
     const err = new Error(data.error || 'Authentication required');
     err.status = 401;
     throw err;
@@ -53,5 +62,11 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
 }
 
 export function openPdfUrl(apiPath) {
-  window.open(getApiUrl(apiPath), '_blank', 'noopener,noreferrer');
+  let url = getApiUrl(apiPath);
+  const token = getStoredToken();
+  if (token && /^https?:\/\//i.test(API_BASE)) {
+    const sep = url.includes('?') ? '&' : '?';
+    url = `${url}${sep}token=${encodeURIComponent(token)}`;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
 }

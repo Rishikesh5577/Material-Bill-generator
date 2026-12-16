@@ -1,18 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Users,
-  IndianRupee,
-  Wallet,
   Plus,
   ArrowRight,
   FileText,
   Search,
-  CheckCircle2,
   FileDown,
   Phone,
-  PieChart,
-  TrendingUp,
 } from 'lucide-react';
 import { apiRequest, openPdfUrl } from '../api/client.js';
 import { formatINR, formatDate, PROJECT_STATUS_STYLES } from '../utils/formatters.js';
@@ -134,235 +128,206 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={() => setShowCustModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs"
+            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-slate-300 bg-white px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs whitespace-nowrap"
           >
-            <Plus className="h-4 w-4 text-blue-700" />
-            New Customer
+            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-700 shrink-0" />
+            <span>New Customer</span>
           </button>
           <button
             type="button"
             onClick={() => setShowProjModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 shadow-xs"
+            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-red-600 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-red-700 shadow-xs whitespace-nowrap"
           >
-            <Plus className="h-4 w-4" />
-            New Bill / Project
+            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span>New Bill / Project</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* Total Billed */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Total Billed
-            </span>
-            <div className="h-9 w-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
-              <IndianRupee className="h-4.5 w-4.5" />
-            </div>
+      {/* Unified Summary Strip */}
+      <div className="rounded-xl bg-white border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-medium text-slate-500">Total Billed</div>
+          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+            {formatINR(metrics.totalBilled)}
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-slate-900">
-              {formatINR(metrics.totalBilled)}
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>
-                Across {projects.length} bill{projects.length === 1 ? '' : 's'}
-              </span>
-              <span className="font-semibold text-slate-700">{metrics.collectionPct}% paid</span>
-            </div>
-            <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
-                style={{ width: `${metrics.collectionPct}%` }}
-              />
-            </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {projects.length} bill{projects.length === 1 ? '' : 's'} total
           </div>
         </div>
 
-        {/* Collected */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Amount Collected
-            </span>
-            <div className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <CheckCircle2 className="h-4.5 w-4.5" />
-            </div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-medium text-slate-500">Amount Collected</div>
+          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums tracking-tight">
+            {formatINR(metrics.totalPaid)}
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-emerald-700">
-              {formatINR(metrics.totalPaid)}
-            </div>
-            <div className="mt-2 text-xs text-slate-500">
-              {metrics.settledCount > 0
-                ? `${metrics.settledCount} bill${metrics.settledCount === 1 ? '' : 's'} fully settled`
-                : 'No settled bills yet'}
-            </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {metrics.settledCount} bill{metrics.settledCount === 1 ? '' : 's'} settled
           </div>
         </div>
 
-        {/* Remaining Balance */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Pending Balance
-            </span>
-            <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <Wallet className="h-4.5 w-4.5" />
-            </div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-medium text-slate-500">Pending Due</div>
+          <div className="mt-1.5 text-xl sm:text-2xl font-bold text-rose-600 tabular-nums tracking-tight">
+            {formatINR(metrics.totalBalance)}
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-rose-600">
-              {formatINR(metrics.totalBalance)}
-            </div>
-            <div className="mt-2 text-xs text-slate-500">
-              {metrics.pendingCount > 0
-                ? `${metrics.pendingCount} bill${metrics.pendingCount === 1 ? '' : 's'} awaiting payment`
-                : 'All customer dues cleared'}
-            </div>
+          <div className="mt-1 text-xs text-slate-500">
+            {metrics.pendingCount > 0
+              ? `${metrics.pendingCount} bill${metrics.pendingCount === 1 ? '' : 's'} pending`
+              : 'All dues cleared'}
           </div>
         </div>
 
-        {/* Directory */}
-        <div className="rounded-2xl bg-white p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Directory
-            </span>
-            <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-              <Users className="h-4.5 w-4.5" />
+        <div className="p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">Customers</div>
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold text-slate-900 tabular-nums tracking-tight">
+              {customerCount}
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Link
-              to="/projects"
-              className="rounded-xl bg-slate-50 hover:bg-slate-100 p-2.5 transition-colors"
-            >
-              <div className="text-xl font-extrabold text-slate-900">{projects.length}</div>
-              <div className="text-[11px] font-semibold text-blue-700 flex items-center gap-1 mt-0.5">
-                Bills / Jobs <ArrowRight className="h-3 w-3" />
-              </div>
-            </Link>
-            <Link
-              to="/customers"
-              className="rounded-xl bg-slate-50 hover:bg-slate-100 p-2.5 transition-colors"
-            >
-              <div className="text-xl font-extrabold text-slate-900">{customerCount}</div>
-              <div className="text-[11px] font-semibold text-blue-700 flex items-center gap-1 mt-0.5">
-                Customers <ArrowRight className="h-3 w-3" />
-              </div>
-            </Link>
-          </div>
+          <Link
+            to="/customers"
+            className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-red-600 w-fit"
+          >
+            View directory <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
       </div>
 
-      {/* Analytics Charts Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Chart 1: Collection Ratio Donut */}
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 flex flex-col justify-between">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <PieChart className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Collection Ratio</h2>
-              <p className="text-[11px] text-slate-500">Paid vs pending share</p>
-            </div>
+      {/* Analytics Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Collection Overview (5 cols) */}
+        <div className="lg:col-span-5 rounded-xl bg-white border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-slate-100">
+            <h2 className="text-sm font-bold text-slate-900">Payment Collection</h2>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {metrics.settledCount} of {projects.length} settled
+            </span>
           </div>
 
-          <div className="flex flex-col items-center justify-center my-2">
-            <div className="relative h-36 w-36 flex items-center justify-center">
+          <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 py-4 my-auto">
+            <div className="relative h-32 w-32 flex items-center justify-center shrink-0">
               <svg viewBox="0 0 110 110" className="h-full w-full -rotate-90">
                 <circle
                   cx="55"
                   cy="55"
                   r={radius}
                   fill="none"
-                  stroke="#FFE4E6"
-                  strokeWidth="12"
+                  stroke="#E2E8F0"
+                  strokeWidth="10"
                 />
                 <circle
                   cx="55"
                   cy="55"
                   r={radius}
                   fill="none"
-                  stroke="#10B981"
-                  strokeWidth="12"
+                  stroke="#059669"
+                  strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray={`${paidArc} ${circumference}`}
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-2xl font-extrabold text-slate-900">
+                <span className="text-2xl font-bold text-slate-900 tabular-nums leading-none">
                   {metrics.collectionPct}%
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                  Collected
-                </span>
+                <span className="text-[11px] text-slate-500 mt-1">collected</span>
               </div>
             </div>
-          </div>
 
-          <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Collected
-              </span>
-              <span className="font-bold text-emerald-700">{formatINR(metrics.totalPaid)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-slate-600 font-medium">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Pending
-              </span>
-              <span className="font-bold text-rose-600">{formatINR(metrics.totalBalance)}</span>
+            <div className="w-full flex-1 divide-y divide-slate-100 text-xs">
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-slate-600">
+                  <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                  Collected
+                </span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {formatINR(metrics.totalPaid)}
+                </span>
+              </div>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-slate-600">
+                  <span className="h-2 w-2 rounded-full bg-slate-300" />
+                  Pending
+                </span>
+                <span className="font-semibold text-rose-600 tabular-nums">
+                  {formatINR(metrics.totalBalance)}
+                </span>
+              </div>
+              <div className="py-2 flex items-center justify-between gap-2">
+                <span className="text-slate-500">Total Billed</span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  {formatINR(metrics.totalBilled)}
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Chart 2: Bill Status Breakdown */}
-        <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs p-5 flex flex-col justify-between">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="h-8 w-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Jobs by Status</h2>
-              <p className="text-[11px] text-slate-500">{projects.length} total bills</p>
-            </div>
+        {/* Right: Jobs by Status (7 cols) */}
+        <div className="lg:col-span-7 rounded-xl bg-white border border-slate-200 p-4 sm:p-5 flex flex-col justify-between">
+          <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-slate-100">
+            <h2 className="text-sm font-bold text-slate-900">Bills by Status</h2>
+            {statusFilter !== 'All' ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('All')}
+                className="text-xs font-semibold text-red-600 hover:underline"
+              >
+                Clear filter ({statusFilter})
+              </button>
+            ) : (
+              <span className="text-xs text-slate-500">Click a row to filter</span>
+            )}
           </div>
 
-          <div className="space-y-3.5 my-auto">
-            {metrics.statusStats.map((st) => (
-              <div key={st.key} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-                    <span className={`h-2 w-2 rounded-full ${st.dot}`} />
-                    {st.label}
-                    <span className="text-slate-400 font-normal">({st.count})</span>
-                  </span>
-                  <span className="font-bold text-slate-900">{formatINR(st.amount)}</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+          <div className="pt-4 space-y-3 my-auto">
+            {/* Single Clean Proportional Bar */}
+            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              {metrics.statusStats.map((st) =>
+                st.pct > 0 ? (
                   <div
-                    className={`h-full rounded-full ${st.bar} transition-all duration-300`}
+                    key={st.key}
+                    className={`h-full ${st.bar}`}
                     style={{ width: `${st.pct}%` }}
+                    title={`${st.label}: ${st.count} (${st.pct}%)`}
                   />
-                </div>
-              </div>
-            ))}
-          </div>
+                ) : null
+              )}
+            </div>
 
-          <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Settled bills</span>
-            <span className="font-bold text-slate-800">
-              {metrics.settledCount} / {projects.length}
-            </span>
+            {/* Clean Tabular Breakdown */}
+            <div className="divide-y divide-slate-100">
+              {metrics.statusStats.map((st) => {
+                const isSelected = statusFilter === st.key;
+                return (
+                  <button
+                    key={st.key}
+                    type="button"
+                    onClick={() => setStatusFilter(isSelected ? 'All' : st.key)}
+                    className={`w-full py-2.5 px-2 -mx-2 rounded-lg flex items-center justify-between gap-3 text-xs transition-colors ${
+                      isSelected ? 'bg-slate-100' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 font-semibold text-slate-800 min-w-[110px]">
+                      <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+                      {st.label}
+                    </span>
+                    <span className="text-slate-500 tabular-nums">
+                      {st.count} {st.count === 1 ? 'bill' : 'bills'}
+                    </span>
+                    <span className="text-slate-400 tabular-nums w-10 text-right">{st.pct}%</span>
+                    <span className="font-bold text-slate-900 tabular-nums min-w-[80px] text-right">
+                      {formatINR(st.amount)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

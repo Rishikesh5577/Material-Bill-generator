@@ -17,9 +17,20 @@ export function createApp() {
     ? process.env.CLIENT_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
     : [];
 
+  const isLanDevOrigin = (origin) =>
+    process.env.NODE_ENV !== 'production' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(
+      origin
+    );
+
   app.use(
     cors({
-      origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+      origin: (origin, cb) => {
+        if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin) || isLanDevOrigin(origin)) {
+          return cb(null, true);
+        }
+        return cb(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     })
   );
@@ -29,8 +40,8 @@ export function createApp() {
     res.json({ ok: true, service: 'material-billing-server' });
   });
 
-  // Public auth login & settings check
-  app.use('/api/auth', authMiddleware, authRoutes);
+  // Public auth status/login/logout/setup; /me and /users apply authMiddleware internally
+  app.use('/api/auth', authRoutes);
   app.use('/api/settings', authMiddleware, settingsRoutes);
   app.use('/api/customers', authMiddleware, customerRoutes);
   app.use('/api/categories', authMiddleware, categoryRoutes);

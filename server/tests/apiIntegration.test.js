@@ -321,3 +321,120 @@ test('Default calculation method is saved per project/bill and unaffected when g
   assert.equal(custLite.data.items[0].totalBilled, undefined);
   assert.ok(custLite.data.totalCount >= 3);
 });
+
+test('Login, cookie session, and logout protect API endpoints when requireAuth is enabled', async () => {
+  // Enable requireAuth
+  const enableRes = await api('/settings', {
+    method: 'PATCH',
+    body: { requireAuth: true },
+  });
+  assert.equal(enableRes.status, 200);
+  assert.equal(enableRes.data.requireAuth, true);
+
+  // Public status works without auth and reports requireAuth=true, authenticated=false
+  const statusBefore = await api('/auth/status');
+  assert.equal(statusBefore.status, 200);
+  assert.equal(statusBefore.data.requireAuth, true);
+  assert.equal(statusBefore.data.authenticated, false);
+
+  // Unauthenticated access to protected endpoints fails with 401
+  const unauthProjects = await api('/projects');
+  assert.equal(unauthProjects.status, 401);
+
+  // Login works even when requireAuth is true and sets httpOnly cookie
+  const loginRaw = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner', password: 'owner123' }),
+  });
+  assert.equal(loginRaw.status, 200);
+  const loginData = await loginRaw.json();
+  assert.ok(loginData.token);
+  assert.equal(loginData.user.username, 'owner');
+  const setCookie = loginRaw.headers.get('set-cookie') || '';
+  assert.ok(setCookie.includes('mb_auth_token='));
+  const cookiePair = setCookie.split(';')[0];
+
+  // Cookie authenticates subsequent requests
+  const authedMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: cookiePair },
+  });
+  assert.equal(authedMe.status, 200);
+  const meJson = await authedMe.json();
+  assert.equal(meJson.user.username, 'owner');
+
+  // Logout clears cookie
+  const logoutRaw = await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST' });
+  assert.equal(logoutRaw.status, 200);
+  const clearedCookie = logoutRaw.headers.get('set-cookie') || '';
+  assert.ok(clearedCookie.includes('mb_auth_token=;'));
+
+  // Backup endpoint has been removed
+  const backupRes = await fetch(`${baseUrl}/api/settings/backup`, {
+    headers: { Cookie: cookiePair },
+  });
+  assert.equal(backupRes.status, 404);
+
+  // Admin creates a staff user with restricted allowedPages
+  const createStaff = await fetch(`${baseUrl}/api/auth/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookiePair },
+    body: JSON.stringify({
+      name: 'Staff One',
+      username: 'staff1',
+      password: 'password123',
+      role: 'staff',
+      allowedPages: ['projects', 'customers'],
+    }),
+  });
+  assert.equal(createStaff.status, 201);
+  const staffUser = await createStaff.json();
+  assert.deepEqual(staffUser.allowedPages, ['projects', 'customers']);
+
+  // Staff logs in and gets only granted pages
+  const staffLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'staff1', password: 'password123' }),
+  });
+  assert.equal(staffLogin.status, 200);
+  const staffCookie = (staffLogin.headers.get('set-cookie') || '').split(';')[0];
+
+  const staffMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: staffCookie },
+  });
+  const staffMeData = await staffMe.json();
+  assert.deepEqual(staffMeData.user.allowedPages, ['projects', 'customers']);
+
+  // Staff is blocked from admin-only user management
+  const staffAdminCheck = await fetch(`${baseUrl}/api/auth/users`, {
+    headers: { Cookie: staffCookie },
+  });
+  assert.equal(staffAdminCheck.status, 403);
+
+  // Admin updates staff allowedPages and live session sees update immediately
+  const patchStaff = await fetch(`${baseUrl}/api/auth/users/${staffUser._id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookiePair },
+    body: JSON.stringify({ allowedPages: ['customers'] }),
+  });
+  assert.equal(patchStaff.status, 200);
+
+  const staffMeAfterPatch = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: staffCookie },
+  });
+  const staffMeAfterPatchData = await staffMeAfterPatch.json();
+  assert.deepEqual(staffMeAfterPatchData.user.allowedPages, ['customers']);
+
+  // Deleting staff user immediately invalidates their session cookie
+  const delStaff = await fetch(`${baseUrl}/api/auth/users/${staffUser._id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookiePair },
+  });
+  assert.equal(delStaff.status, 200);
+
+  const staffAfterDel = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: staffCookie },
+  });
+  assert.equal(staffAfterDel.status, 401);
+});
