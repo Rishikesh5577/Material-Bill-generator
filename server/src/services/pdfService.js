@@ -334,7 +334,7 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
       });
   }
 
-  // === PAGES 2+: DETAILED ROOM & UNIT MEASUREMENT SHEET ===
+  // === PAGES 2+: DETAILED FLOOR, FLAT/ROOM & WINDOW MEASUREMENT SHEET ===
   const nonEmptyRooms = (data.rooms || [])
     .map((room) => ({
       ...room,
@@ -342,11 +342,18 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
         .map((unit) => ({
           ...unit,
           groups: (unit.groups || []).filter((g) => (g.rows || []).length > 0),
+          windows: (unit.windows || [])
+            .map((win) => ({
+              ...win,
+              groups: (win.groups || []).filter((g) => (g.rows || []).length > 0),
+            }))
+            .filter((win) => win.groups.length > 0),
         }))
-        .filter((unit) => unit.groups.length > 0),
+        .filter((unit) => unit.groups.length > 0 || unit.windows.length > 0),
     }))
     .filter((room) => room.units.length > 0);
 
+  const isProjectHierarchy = project.hierarchyMode === 'project';
   if (nonEmptyRooms.length > 0) {
     doc.addPage();
     doc.x = left;
@@ -356,7 +363,13 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
       .font('Helvetica-Bold')
       .fontSize(12)
       .fillColor('#0F172A')
-      .text('DETAILED MEASUREMENT SHEET (ROOM & UNIT WISE)', left, doc.y);
+      .text(
+        isProjectHierarchy
+          ? 'DETAILED MEASUREMENT SHEET (FLOOR, FLAT/ROOM & WINDOW/WALL WISE)'
+          : 'DETAILED MEASUREMENT SHEET (FLAT/ROOM & WINDOW/WALL WISE)',
+        left,
+        doc.y
+      );
     doc
       .font('Helvetica')
       .fontSize(8.5)
@@ -373,6 +386,65 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
       amt: left + 445,
     };
 
+    const renderGroupList = (groupList) => {
+      const thY = doc.y;
+      doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#64748B');
+      doc.text('CATEGORY', mCol.cat + 6, thY + 3, { width: 105 });
+      doc.text('MEASUREMENTS', mCol.meas, thY + 3, { width: 235 });
+      doc.text('TOTAL QTY × RATE', mCol.qty, thY + 3, { width: 85, align: 'right' });
+      doc.text('AMOUNT', mCol.amt, thY + 3, { width: 65, align: 'right' });
+      drawRule(doc, thY + 14, '#CBD5E1', 0.6);
+      doc.x = left;
+      doc.y = thY + 16;
+
+      for (const group of groupList) {
+        const exprItems = group.rows.map((r) => formatRowExpr(group, r));
+        const lineCount = exprItems.length;
+        const rowHeight = Math.max(20, lineCount * 11 + 8);
+
+        ensureSpace(doc, rowHeight + 6);
+        const gy = doc.y;
+
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor('#0F172A')
+          .text(group.categoryNameSnapshot, mCol.cat + 6, gy + 4, { width: 105 });
+
+        let my = gy + 4;
+        for (const item of exprItems) {
+          doc
+            .font('Helvetica')
+            .fontSize(8)
+            .fillColor(item.isDeduction ? '#DC2626' : '#334155')
+            .text(item.text, mCol.meas, my, { width: 235 });
+          my += 11;
+        }
+
+        const qtyRateStr =
+          group.calculationTypeSnapshot === 'manual_amount'
+            ? '-'
+            : `${formatPdfQty(group.categoryTotal)} ${group.unitLabelSnapshot || 'ft'} × ${formatPdfAmount(group.rateSnapshot)}`;
+
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#475569')
+          .text(qtyRateStr, mCol.qty, gy + 4, { width: 85, align: 'right' });
+
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor('#0F172A')
+          .text(formatPdfAmount(group.amountTotal), mCol.amt, gy + 4, { width: 65, align: 'right' });
+
+        drawRule(doc, gy + rowHeight, '#E2E8F0', 0.5);
+        doc.x = left;
+        doc.y = gy + rowHeight;
+      }
+      doc.y += 8;
+    };
+
     for (const room of nonEmptyRooms) {
       ensureSpace(doc, 70);
       const roomY = doc.y;
@@ -381,10 +453,15 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
         .font('Helvetica-Bold')
         .fontSize(10)
         .fillColor('#0F172A')
-        .text(`Room Total: ${formatPdfAmount(room.roomTotal)}`, left + 350, roomY + 2, {
-          width: pageWidth - 350,
-          align: 'right',
-        });
+        .text(
+          `${isProjectHierarchy ? 'Floor Total' : 'Flat / Room Total'}: ${formatPdfAmount(room.roomTotal)}`,
+          left + 350,
+          roomY + 2,
+          {
+            width: pageWidth - 350,
+            align: 'right',
+          }
+        );
       drawRule(doc, roomY + 17, '#334155', 0.9);
       doc.x = left;
       doc.y = roomY + 22;
@@ -397,70 +474,38 @@ export function streamBillingPdf(res, data, filename = 'bill.pdf') {
           .font('Helvetica-Bold')
           .fontSize(9.5)
           .fillColor('#1E3A8A')
-          .text(`Unit Total: ${formatPdfAmount(unit.unitTotal)}`, left + 350, unitY + 2, {
-            width: pageWidth - 354,
-            align: 'right',
-          });
+          .text(
+            `${isProjectHierarchy ? 'Flat / Room Total' : 'Window / Wall Total'}: ${formatPdfAmount(unit.unitTotal)}`,
+            left + 350,
+            unitY + 2,
+            {
+              width: pageWidth - 354,
+              align: 'right',
+            }
+          );
         doc.x = left;
         doc.y = unitY + 16;
 
-        // Table Sub-header
-        const thY = doc.y;
-        doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#64748B');
-        doc.text('CATEGORY', mCol.cat + 6, thY + 3, { width: 105 });
-        doc.text('MEASUREMENTS', mCol.meas, thY + 3, { width: 235 });
-        doc.text('TOTAL QTY × RATE', mCol.qty, thY + 3, { width: 85, align: 'right' });
-        doc.text('AMOUNT', mCol.amt, thY + 3, { width: 65, align: 'right' });
-        drawRule(doc, thY + 14, '#CBD5E1', 0.6);
-        doc.x = left;
-        doc.y = thY + 16;
-
-        for (const group of unit.groups) {
-          const exprItems = group.rows.map((r) => formatRowExpr(group, r));
-          const lineCount = exprItems.length;
-          const rowHeight = Math.max(20, lineCount * 11 + 8);
-
-          ensureSpace(doc, rowHeight + 6);
-          const gy = doc.y;
-
-          doc
-            .font('Helvetica-Bold')
-            .fontSize(8.5)
-            .fillColor('#0F172A')
-            .text(group.categoryNameSnapshot, mCol.cat + 6, gy + 4, { width: 105 });
-
-          let my = gy + 4;
-          for (const item of exprItems) {
-            doc
-              .font('Helvetica')
-              .fontSize(8)
-              .fillColor(item.isDeduction ? '#DC2626' : '#334155')
-              .text(item.text, mCol.meas, my, { width: 235 });
-            my += 11;
-          }
-
-          const qtyRateStr =
-            group.calculationTypeSnapshot === 'manual_amount'
-              ? '-'
-              : `${formatPdfQty(group.categoryTotal)} ${group.unitLabelSnapshot || 'ft'} × ${formatPdfAmount(group.rateSnapshot)}`;
-
-          doc
-            .font('Helvetica')
-            .fontSize(8)
-            .fillColor('#475569')
-            .text(qtyRateStr, mCol.qty, gy + 4, { width: 85, align: 'right' });
-
-          doc
-            .font('Helvetica-Bold')
-            .fontSize(8.5)
-            .fillColor('#0F172A')
-            .text(formatPdfAmount(group.amountTotal), mCol.amt, gy + 4, { width: 65, align: 'right' });
-
-          drawRule(doc, gy + rowHeight, '#E2E8F0', 0.5);
-          doc.x = left;
-          doc.y = gy + rowHeight;
+        if (unit.groups.length > 0) {
+          renderGroupList(unit.groups);
         }
-        doc.y += 8;
+
+        for (const win of unit.windows || []) {
+          ensureSpace(doc, 50);
+          const winY = doc.y;
+          doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#0F766E').text(`• ${win.name}`, left + 10, winY + 1, { width: 340 });
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(8.5)
+            .fillColor('#0F766E')
+            .text(`Window / Wall Total: ${formatPdfAmount(win.unitTotal)}`, left + 350, winY + 1, {
+              width: pageWidth - 354,
+              align: 'right',
+            });
+          doc.x = left;
+          doc.y = winY + 14;
+          renderGroupList(win.groups);
+        }
       }
       doc.y += 6;
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   User,
   FileText,
@@ -19,14 +19,17 @@ import Modal from './Modal.jsx';
 
 export default function RightBillPanel({
   summary,
+  isProjectHierarchy = false,
   activeRoom,
   activeUnit,
+  activeWindow,
   onSummaryUpdated,
   onOpenRates,
   onOpenInvoices,
 }) {
+  const navigate = useNavigate();
   const { project, customer, categorySummary, extraCharges, totals, payments } = summary;
-  const [billScope, setBillScope] = useState('project'); // 'window' | 'room' | 'project'
+  const [billScope, setBillScope] = useState('project'); // 'window' | 'flat' | 'room' | 'project'
   const [scopeSummary, setScopeSummary] = useState(null);
   const [payMode, setPayMode] = useState('Cash');
   const [payAmount, setPayAmount] = useState('');
@@ -60,6 +63,8 @@ export default function RightBillPanel({
     setTaxPercent(String(project.taxPercent || 18));
   }, [project]);
 
+  const windowTarget = isProjectHierarchy ? activeWindow : activeUnit;
+
   useEffect(() => {
     if (billScope === 'project') {
       setScopeSummary(null);
@@ -71,14 +76,20 @@ export default function RightBillPanel({
         .catch(() => setScopeSummary(null));
       return;
     }
-    if (billScope === 'window' && activeUnit?._id) {
+    if (billScope === 'flat' && activeUnit?._id) {
       apiRequest(`/units/${activeUnit._id}/summary`)
         .then(setScopeSummary)
         .catch(() => setScopeSummary(null));
       return;
     }
+    if (billScope === 'window' && windowTarget?._id) {
+      apiRequest(`/units/${windowTarget._id}/summary`)
+        .then(setScopeSummary)
+        .catch(() => setScopeSummary(null));
+      return;
+    }
     setScopeSummary(null);
-  }, [billScope, activeRoom?._id, activeUnit?._id, summary]);
+  }, [billScope, activeRoom?._id, activeUnit?._id, windowTarget?._id, summary]);
 
   const displayedCats =
     billScope === 'project' ? categorySummary : scopeSummary?.categorySummary || [];
@@ -174,7 +185,9 @@ export default function RightBillPanel({
   }
 
   function handleDownloadPdf() {
-    if (billScope === 'window' && activeUnit?._id) {
+    if (billScope === 'window' && windowTarget?._id) {
+      openPdfUrl(`/units/${windowTarget._id}/pdf`);
+    } else if (billScope === 'flat' && activeUnit?._id) {
       openPdfUrl(`/units/${activeUnit._id}/pdf`);
     } else if (billScope === 'room' && activeRoom?._id) {
       openPdfUrl(`/rooms/${activeRoom._id}/pdf`);
@@ -186,6 +199,8 @@ export default function RightBillPanel({
   async function handleSaveSnapshot(andPrint = false) {
     const scopeId =
       billScope === 'window'
+        ? windowTarget?._id
+        : billScope === 'flat'
         ? activeUnit?._id
         : billScope === 'room'
         ? activeRoom?._id
@@ -198,10 +213,23 @@ export default function RightBillPanel({
         method: 'POST',
         body: { scopeType: billScope, scopeId, documentType: 'Invoice' },
       });
-      setSavedInvoiceBanner(inv);
+
       if (andPrint) {
-        openPdfUrl(`/invoices/${inv._id}/pdf`);
+        if (project.status === 'Draft' || project.status === 'In Progress') {
+          try {
+            await apiRequest(`/projects/${project._id}`, {
+              method: 'PATCH',
+              body: { status: 'Billed' },
+            });
+          } catch {
+            // Non-fatal: invoice snapshot is already saved
+          }
+        }
+        navigate(`/invoices/${inv._id}?autoprint=1&next=new`);
+        return;
       }
+
+      setSavedInvoiceBanner(inv);
     } finally {
       setSavingInvoice(null);
     }
@@ -209,18 +237,31 @@ export default function RightBillPanel({
 
   return (
     <aside className="w-full lg:w-[390px] xl:w-[420px] shrink-0 bg-white lg:border-l border-slate-200 flex flex-col min-h-0 overflow-y-auto lg:overflow-hidden">
-      {/* Top 3 Scope Tabs (KalasPOS Dine In | Delivery | Pick Up style) */}
-      <div className="grid grid-cols-3 bg-[#262930] text-white text-xs font-bold shrink-0">
-        {[
-          { id: 'window', label: 'Window Bill' },
-          { id: 'room', label: 'Room Bill' },
-          { id: 'project', label: 'Full Sum-up' },
-        ].map((tab) => (
+      {/* Scope Tabs */}
+      <div
+        className={`grid ${
+          isProjectHierarchy ? 'grid-cols-4' : 'grid-cols-3'
+        } bg-[#262930] text-white text-[11px] sm:text-xs font-bold shrink-0`}
+      >
+        {(isProjectHierarchy
+          ? [
+              { id: 'window', label: 'Window / Wall' },
+              { id: 'flat', label: 'Flat / Room' },
+              { id: 'room', label: 'Floor / Area' },
+              { id: 'project', label: 'Full Sum-up' },
+            ]
+          : [
+              { id: 'window', label: 'Window / Wall' },
+              { id: 'room', label: 'Flat / Room' },
+              { id: 'project', label: 'Full Sum-up' },
+            ]
+        ).map((tab) => (
           <button
             key={tab.id}
             type="button"
+            data-sound="tab"
             onClick={() => setBillScope(tab.id)}
-            className={`py-2 lg:py-3 text-center transition-colors border-r border-slate-700 last:border-r-0 ${
+            className={`py-2 lg:py-3 px-1 text-center leading-tight transition-colors border-r border-slate-700 last:border-r-0 ${
               billScope === tab.id ? 'bg-red-600 text-white' : 'text-slate-300 hover:bg-slate-700/60'
             }`}
           >
@@ -261,6 +302,7 @@ export default function RightBillPanel({
 
         <button
           type="button"
+          data-sound="nav"
           onClick={onOpenRates}
           className="px-1.5 lg:px-2 py-1.5 lg:py-2 flex flex-col items-center justify-center bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold"
         >
@@ -273,13 +315,16 @@ export default function RightBillPanel({
       <div className="px-3 lg:px-3.5 py-1.5 lg:py-2 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between text-xs shrink-0">
         <span className="font-bold text-slate-700 truncate">
           {billScope === 'window'
-            ? `Unit: ${activeUnit?.name || 'None'}`
+            ? `Window / Wall: ${windowTarget?.name || 'None'}`
+            : billScope === 'flat'
+            ? `Flat / Room: ${activeUnit?.name || 'None'}`
             : billScope === 'room'
-            ? `Room: ${activeRoom?.name || 'None'}`
-            : `All Rooms (${summary.rooms.length})`}
+            ? `${isProjectHierarchy ? 'Floor / Area' : 'Flat / Room'}: ${activeRoom?.name || 'None'}`
+            : `All ${isProjectHierarchy ? 'Floors / Areas' : 'Flats / Rooms'} (${summary.rooms.length})`}
         </span>
         <button
           type="button"
+          data-sound="nav"
           onClick={onOpenInvoices}
           className="text-red-600 font-bold hover:underline shrink-0 flex items-center gap-1"
         >
@@ -312,7 +357,17 @@ export default function RightBillPanel({
             {displayedCats.length === 0 && displayedExtra.length === 0 ? (
               <tr>
                 <td colSpan={3} className="py-10 text-center text-slate-400">
-                  No measurements in this {billScope} yet.
+                  No measurements in this{' '}
+                  {billScope === 'window'
+                    ? 'window / wall'
+                    : billScope === 'flat'
+                    ? 'flat / room'
+                    : billScope === 'room'
+                    ? isProjectHierarchy
+                      ? 'floor / area'
+                      : 'flat / room'
+                    : 'project'}{' '}
+                  yet.
                 </td>
               </tr>
             ) : (
@@ -343,6 +398,7 @@ export default function RightBillPanel({
                         {ch.title}
                         <button
                           type="button"
+                          data-sound="delete"
                           onClick={() => handleRemoveExtra(idx)}
                           className="text-slate-400 hover:text-rose-600"
                           title="Remove charge"
@@ -379,6 +435,7 @@ export default function RightBillPanel({
             <>
               <button
                 type="button"
+                data-sound="add"
                 onClick={() => setExtraOpen(true)}
                 className="rounded-md bg-red-600 hover:bg-red-700 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-bold flex items-center gap-1 whitespace-nowrap"
               >
@@ -386,6 +443,7 @@ export default function RightBillPanel({
               </button>
               <button
                 type="button"
+                data-sound="click"
                 onClick={() => setDiscountOpen(true)}
                 className="rounded-md bg-slate-700 hover:bg-slate-600 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-semibold whitespace-nowrap"
               >
@@ -395,6 +453,7 @@ export default function RightBillPanel({
           )}
           <button
             type="button"
+            data-sound="click"
             onClick={() => setPaymentsOpen(true)}
             className="rounded-md bg-slate-700 hover:bg-slate-600 px-2 lg:px-2.5 py-1 text-[10px] lg:text-[11px] font-semibold flex items-center gap-1 ml-auto whitespace-nowrap"
           >
@@ -452,6 +511,7 @@ export default function RightBillPanel({
               />
               <button
                 type="submit"
+                data-sound="pay"
                 disabled={savingPay || !payAmount}
                 className="shrink-0 whitespace-nowrap rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 px-3 py-1.5 text-xs font-bold text-white flex items-center gap-1"
               >
@@ -465,6 +525,7 @@ export default function RightBillPanel({
         <div className="grid grid-cols-3 gap-1.5 pt-0.5 lg:pt-1">
           <button
             type="button"
+            data-sound="save"
             disabled={Boolean(savingInvoice)}
             onClick={() => handleSaveSnapshot(false)}
             className="rounded-md bg-slate-700 hover:bg-slate-600 active:scale-95 disabled:opacity-60 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
@@ -474,6 +535,7 @@ export default function RightBillPanel({
           </button>
           <button
             type="button"
+            data-sound="print"
             disabled={Boolean(savingInvoice)}
             onClick={() => handleSaveSnapshot(true)}
             className="rounded-md bg-red-600 hover:bg-red-700 active:scale-95 disabled:opacity-60 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
@@ -483,6 +545,7 @@ export default function RightBillPanel({
           </button>
           <button
             type="button"
+            data-sound="pdf"
             onClick={handleDownloadPdf}
             className="rounded-md bg-red-600 hover:bg-red-700 active:scale-95 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
           >

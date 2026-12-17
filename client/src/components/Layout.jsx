@@ -12,13 +12,26 @@ import {
   Search,
   LogOut,
   X,
+  Volume2,
+  VolumeX,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.jsx';
 import { apiRequest } from '../api/client.js';
+import { isSoundEnabled, playSound, setSoundEnabled } from '../utils/sounds.js';
 import ProjectModal from './ProjectModal.jsx';
 
 export default function Layout() {
-  const { settings, user, canAccessPage, hasToken, logout } = useApp();
+  const {
+    settings,
+    user,
+    canAccessPage,
+    hasToken,
+    logout,
+    rightPanelOpen,
+    setRightPanelOpen,
+  } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [projects, setProjects] = useState([]);
@@ -26,6 +39,16 @@ export default function Layout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [newBillOpen, setNewBillOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
+
+  function handleToggleSound() {
+    const next = !soundOn;
+    setSoundEnabled(next);
+    setSoundOn(next);
+    if (next) {
+      playSound('add', { force: true });
+    }
+  }
 
   const canProjectSearch = canAccessPage('terminal') || canAccessPage('projects');
 
@@ -72,11 +95,12 @@ export default function Layout() {
 
   const navItems = allNavItems.filter((item) => canAccessPage(item.pageKey));
 
-  const isTerminalPage =
+  const isProjectWorkspace =
     location.pathname.startsWith('/projects/') && location.pathname.split('/').length === 3;
+  const isTerminalPage = isProjectWorkspace || location.pathname === '/terminal/new';
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[#F1F5F9] overflow-hidden">
+    <div className="print-shell h-[100dvh] flex flex-col bg-[#F1F5F9] overflow-hidden">
       {/* Compact Top Bar (POS style) */}
       <header className="no-print shrink-0 bg-white border-b border-slate-200 z-30">
         <div className="h-13 px-3 flex items-center justify-between gap-2 sm:gap-3">
@@ -90,6 +114,7 @@ export default function Layout() {
             {canAccessPage('terminal') && (
               <button
                 type="button"
+                data-sound="add"
                 onClick={() => setNewBillOpen(true)}
                 className="inline-flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 text-white px-2.5 sm:px-3 py-1.5 text-xs font-bold shadow-xs shrink-0"
               >
@@ -159,6 +184,47 @@ export default function Layout() {
               </button>
             )}
 
+            {isProjectWorkspace && (
+              <button
+                type="button"
+                data-sound="toggle"
+                onClick={() => setRightPanelOpen((v) => !v)}
+                title={rightPanelOpen ? 'Close Bill Panel' : 'Open Bill Panel'}
+                className={`hidden lg:inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  rightPanelOpen
+                    ? 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    : 'border-red-600 bg-red-600 text-white hover:bg-red-700 shadow-xs'
+                }`}
+              >
+                {rightPanelOpen ? (
+                  <>
+                    <PanelRightClose className="h-3.5 w-3.5" />
+                    <span>Hide Bill</span>
+                  </>
+                ) : (
+                  <>
+                    <PanelRightOpen className="h-3.5 w-3.5" />
+                    <span>Show Bill</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-sound="none"
+              onClick={handleToggleSound}
+              title={soundOn ? 'Sound effects: On (click to mute)' : 'Sound effects: Muted (click to enable)'}
+              aria-label={soundOn ? 'Mute button sounds' : 'Enable button sounds'}
+              className={`rounded-lg border p-1.5 transition-colors ${
+                soundOn
+                  ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'border-slate-200 bg-slate-100 text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </button>
+
             <div className="hidden sm:flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>{user?.name || 'Owner'}</span>
@@ -172,6 +238,7 @@ export default function Layout() {
             {(settings?.requireAuth || hasToken) && (
               <button
                 type="button"
+                data-sound="toggle"
                 onClick={logout}
                 title="Logout"
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200"
@@ -229,7 +296,9 @@ export default function Layout() {
       <div className="flex-1 flex min-h-0">
         <aside className="no-print hidden md:flex w-14 shrink-0 bg-white border-r border-slate-200 flex-col items-center py-3 gap-2">
           {navItems.map((item) => {
-            const customActive = item.matchPrefix && location.pathname.startsWith(item.matchPrefix);
+            const customActive =
+              (item.matchPrefix && location.pathname.startsWith(item.matchPrefix)) ||
+              (item.pageKey === 'terminal' && location.pathname === '/terminal/new');
             return (
               <NavLink
                 key={item.title}
@@ -251,7 +320,7 @@ export default function Layout() {
         </aside>
 
         <main
-          className={`flex-1 min-w-0 ${
+          className={`print-shell flex-1 min-w-0 ${
             isTerminalPage
               ? 'overflow-hidden flex flex-col'
               : 'overflow-y-auto p-3.5 sm:p-6 pb-20 md:pb-6'
@@ -265,7 +334,9 @@ export default function Layout() {
       {navItems.length > 0 && (
         <nav className="no-print md:hidden shrink-0 bg-white border-t border-slate-200 flex items-center justify-around pb-[env(safe-area-inset-bottom)] z-30">
           {navItems.map((item) => {
-            const customActive = item.matchPrefix && location.pathname.startsWith(item.matchPrefix);
+            const customActive =
+              (item.matchPrefix && location.pathname.startsWith(item.matchPrefix)) ||
+              (item.pageKey === 'terminal' && location.pathname === '/terminal/new');
             return (
               <NavLink
                 key={item.title}

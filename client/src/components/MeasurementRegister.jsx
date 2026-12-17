@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { formatINR, formatQty, previewFeetInches, previewRowQuantity } from '../utils/formatters.js';
+import { playSound } from '../utils/sounds.js';
 import { useApp } from '../context/AppContext.jsx';
 import Modal from './Modal.jsx';
 import ConfirmModal from './ConfirmModal.jsx';
@@ -126,6 +127,7 @@ function ActiveEntryBar({
       onUpdated(res.summary);
       setTimeout(() => primaryInputRef.current?.focus(), 30);
     } catch (err) {
+      playSound('error');
       setError(err.message);
     } finally {
       setSubmitting(false);
@@ -171,9 +173,10 @@ function ActiveEntryBar({
 
           <button
             type="button"
+            data-sound="add"
             onClick={onOpenAddCategory}
             className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white hover:border-red-500 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-slate-600 hover:text-red-600 transition-colors shrink-0 whitespace-nowrap"
-            title="Add another work category to this unit"
+            title="Add another work category to this flat / room"
           >
             <Plus className="h-3.5 w-3.5" />
             <span className="sm:hidden">Cat</span>
@@ -195,16 +198,17 @@ function ActiveEntryBar({
                 onChange={(e) => setRateVal(e.target.value)}
                 className="w-16 sm:w-20 rounded border border-slate-300 px-2 py-0.5 text-xs font-mono bg-white"
               />
-              <button type="button" onClick={saveRate} className="text-emerald-700 p-0.5" title="Save rate">
+              <button type="button" data-sound="save" onClick={saveRate} className="text-emerald-700 p-0.5" title="Save rate">
                 <Check className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => setEditingRate(false)} className="text-slate-400 p-0.5" title="Cancel">
+              <button type="button" data-sound="click" onClick={() => setEditingRate(false)} className="text-slate-400 p-0.5" title="Cancel">
                 <X className="h-4 w-4" />
               </button>
             </span>
           ) : (
             <button
               type="button"
+              data-sound="edit"
               onClick={() => setEditingRate(true)}
               className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900 whitespace-nowrap"
               title="Click to edit rate for this category"
@@ -405,6 +409,7 @@ function ActiveEntryBar({
             <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto sm:mt-5 shrink-0">
               <button
                 type="submit"
+                data-sound="add"
                 disabled={submitting}
                 className="sm:flex-initial justify-center rounded-lg border border-emerald-600 bg-emerald-600 hover:bg-emerald-700 px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-bold text-white flex items-center gap-1.5 disabled:opacity-60 shadow-xs whitespace-nowrap"
               >
@@ -413,6 +418,7 @@ function ActiveEntryBar({
               </button>
               <button
                 type="button"
+                data-sound="deduct"
                 disabled={submitting}
                 onClick={() => submitRow(true)}
                 className="sm:flex-initial justify-center rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-600 hover:text-white px-3 py-2 text-xs sm:text-sm font-bold text-rose-700 flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap"
@@ -430,20 +436,24 @@ function ActiveEntryBar({
 
 export default function MeasurementRegister({
   summary,
+  isProjectHierarchy = false,
   activeRoom,
   activeUnit,
+  activeWindow,
   onSelectUnit,
+  onSelectWindow,
   onAddRoom,
   onSummaryUpdated,
 }) {
   const { categories, refreshCategories } = useApp();
   const [selectedGroupId, setSelectedGroupId] = useState('');
-  const [tableScope, setTableScope] = useState('unit_all'); // 'unit_all' | 'selected_cat' | 'room_all'
+  const [tableScope, setTableScope] = useState('unit_all'); // 'unit_all' | 'selected_cat' | 'flat_all' | 'room_all'
 
   const [editingRow, setEditingRow] = useState(null); // { groupId, calcType, row }
   const [editDraft, setEditDraft] = useState({});
 
   const [addUnitOpen, setAddUnitOpen] = useState(false);
+  const [addParentUnitId, setAddParentUnitId] = useState(null);
   const [unitName, setUnitName] = useState('');
   const [renameUnit, setRenameUnit] = useState(null);
   const [confirmDeleteUnit, setConfirmDeleteUnit] = useState(null);
@@ -457,7 +467,8 @@ export default function MeasurementRegister({
     unitLabel: 'ft',
   });
 
-  const unitGroups = activeUnit?.groups || [];
+  const measurementTarget = isProjectHierarchy ? activeWindow : activeUnit;
+  const unitGroups = measurementTarget?.groups || [];
 
   useEffect(() => {
     if (unitGroups.length > 0 && !unitGroups.some((g) => g._id === selectedGroupId)) {
@@ -465,7 +476,13 @@ export default function MeasurementRegister({
     } else if (unitGroups.length === 0) {
       setSelectedGroupId('');
     }
-  }, [activeUnit?._id, unitGroups.length]);
+  }, [measurementTarget?._id, unitGroups.length]);
+
+  useEffect(() => {
+    if (!isProjectHierarchy && tableScope === 'flat_all') {
+      setTableScope('unit_all');
+    }
+  }, [isProjectHierarchy, tableScope]);
 
   const activeGroup = unitGroups.find((g) => g._id === selectedGroupId) || unitGroups[0] || null;
 
@@ -499,13 +516,30 @@ export default function MeasurementRegister({
     };
 
     if (tableScope === 'selected_cat' && activeGroup) {
-      return collectFromGroups([activeGroup], activeUnit?.name || '');
+      return collectFromGroups([activeGroup], measurementTarget?.name || '');
+    }
+    if (tableScope === 'flat_all' && isProjectHierarchy && activeUnit) {
+      return (activeUnit.windows || []).flatMap((w) => collectFromGroups(w.groups || [], w.name));
     }
     if (tableScope === 'room_all' && activeRoom) {
+      if (isProjectHierarchy) {
+        return (activeRoom.units || []).flatMap((u) => [
+          ...collectFromGroups(u.groups || [], u.name),
+          ...(u.windows || []).flatMap((w) => collectFromGroups(w.groups || [], `${u.name} › ${w.name}`)),
+        ]);
+      }
       return (activeRoom.units || []).flatMap((u) => collectFromGroups(u.groups || [], u.name));
     }
-    return collectFromGroups(unitGroups, activeUnit?.name || '');
-  }, [tableScope, activeGroup, activeRoom, activeUnit, unitGroups]);
+    return collectFromGroups(unitGroups, measurementTarget?.name || '');
+  }, [
+    tableScope,
+    activeGroup,
+    activeRoom,
+    activeUnit,
+    measurementTarget,
+    unitGroups,
+    isProjectHierarchy,
+  ]);
 
   async function deleteRow(groupId, rowId) {
     const res = await apiRequest(`/measurement-groups/${groupId}/rows/${rowId}`, {
@@ -537,17 +571,38 @@ export default function MeasurementRegister({
     onSummaryUpdated(res.summary);
   }
 
+  function openAddUnitModal(parentId = null) {
+    setAddParentUnitId(parentId);
+    if (parentId || !isProjectHierarchy) {
+      const existingCount = parentId
+        ? activeUnit?.windows?.length || 0
+        : activeRoom?.units?.length || 0;
+      setUnitName(`Window ${existingCount + 1}`);
+    } else {
+      setUnitName(`Flat ${(activeRoom?.units?.length || 0) + 1}`);
+    }
+    setAddUnitOpen(true);
+  }
+
   async function handleAddUnit(e) {
     e.preventDefault();
     if (!activeRoom || !unitName.trim()) return;
+    const body = { name: unitName.trim() };
+    if (addParentUnitId) body.parentUnitId = addParentUnitId;
+
     const res = await apiRequest(`/rooms/${activeRoom._id}/units`, {
       method: 'POST',
-      body: { name: unitName.trim() },
+      body,
     });
     setAddUnitOpen(false);
     setUnitName('');
+    setAddParentUnitId(null);
     onSummaryUpdated(res.summary);
-    onSelectUnit(res.unit._id);
+    if (addParentUnitId) {
+      onSelectWindow?.(res.unit._id);
+    } else {
+      onSelectUnit(res.unit._id);
+    }
   }
 
   async function handleRenameUnit(e) {
@@ -568,8 +623,8 @@ export default function MeasurementRegister({
   }
 
   async function handleAttachCategory(categoryId) {
-    if (!activeUnit) return;
-    const res = await apiRequest(`/units/${activeUnit._id}/measurement-groups`, {
+    if (!measurementTarget) return;
+    const res = await apiRequest(`/units/${measurementTarget._id}/measurement-groups`, {
       method: 'POST',
       body: { categoryId },
     });
@@ -580,7 +635,7 @@ export default function MeasurementRegister({
 
   async function handleCreateAndAttachCustomCategory(e) {
     e.preventDefault();
-    if (!activeUnit || !customCatForm.name.trim()) return;
+    if (!measurementTarget || !customCatForm.name.trim()) return;
     const createdCat = await apiRequest('/categories', {
       method: 'POST',
       body: {
@@ -591,7 +646,7 @@ export default function MeasurementRegister({
       },
     });
     await refreshCategories();
-    const res = await apiRequest(`/units/${activeUnit._id}/measurement-groups`, {
+    const res = await apiRequest(`/units/${measurementTarget._id}/measurement-groups`, {
       method: 'POST',
       body: {
         categoryId: createdCat._id,
@@ -605,11 +660,14 @@ export default function MeasurementRegister({
     setSelectedGroupId(res.group._id);
   }
 
+  const topUnitLabel = isProjectHierarchy ? 'Flat / Room' : 'Window / Wall';
+
   if (!activeRoom) {
+    const emptySidebarLabel = isProjectHierarchy ? 'Floor / Area' : 'Flat / Room';
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-10 text-center gap-3">
         <p className="text-sm text-slate-500">
-          No Room / Area added yet. Click <span className="font-semibold text-slate-700">+</span> to create your first Room / Area.
+          No {emptySidebarLabel} added yet. Click <span className="font-semibold text-slate-700">+</span> to create your first {emptySidebarLabel}.
         </p>
         {onAddRoom && (
           <button
@@ -617,7 +675,7 @@ export default function MeasurementRegister({
             onClick={onAddRoom}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold shadow-xs"
           >
-            <Plus className="h-4 w-4" /> Add Room / Area
+            <Plus className="h-4 w-4" /> Add {emptySidebarLabel}
           </button>
         )}
       </div>
@@ -635,6 +693,7 @@ export default function MeasurementRegister({
               <button
                 key={unit._id}
                 type="button"
+                data-sound="tab"
                 onClick={() => onSelectUnit(unit._id)}
                 className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
                   isSel
@@ -652,13 +711,11 @@ export default function MeasurementRegister({
 
           <button
             type="button"
-            onClick={() => {
-              setUnitName(`Unit ${(activeRoom.units?.length || 0) + 1}`);
-              setAddUnitOpen(true);
-            }}
+            data-sound="add"
+            onClick={() => openAddUnitModal(null)}
             className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-lg border border-dashed border-red-400 px-2.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Unit
+            <Plus className="h-3.5 w-3.5" /> Add {topUnitLabel}
           </button>
         </div>
 
@@ -666,22 +723,25 @@ export default function MeasurementRegister({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
+              data-sound="edit"
               onClick={() =>
                 setRenameUnit({
                   _id: activeUnit._id,
                   name: activeUnit.name,
+                  label: topUnitLabel,
                 })
               }
               className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100"
-              title="Rename active unit"
+              title={`Rename active ${topUnitLabel.toLowerCase()}`}
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => setConfirmDeleteUnit(activeUnit)}
+              data-sound="delete"
+              onClick={() => setConfirmDeleteUnit({ ...activeUnit, label: topUnitLabel })}
               className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-              title="Delete active unit"
+              title={`Delete active ${topUnitLabel.toLowerCase()}`}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -689,12 +749,107 @@ export default function MeasurementRegister({
         )}
       </div>
 
+      {/* Layer 3 Bar (Only in Project mode): Windows / Areas inside Active Flat / Room */}
+      {isProjectHierarchy && activeUnit && (
+        <div className="bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shrink-0">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
+            {(activeUnit.windows || []).map((win) => {
+              const isWinSel = activeWindow?._id === win._id;
+              return (
+                <button
+                  key={win._id}
+                  type="button"
+                  data-sound="tab"
+                  onClick={() => onSelectWindow?.(win._id)}
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                    isWinSel
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>{win.name}</span>
+                  <span className={isWinSel ? 'text-emerald-100' : 'text-slate-500'}>
+                    {formatINR(win.unitTotal)}
+                  </span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              data-sound="add"
+              onClick={() => openAddUnitModal(activeUnit._id)}
+              className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-lg border border-dashed border-emerald-500 bg-white px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Window / Wall
+            </button>
+          </div>
+
+          {activeWindow && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-sound="edit"
+                onClick={() =>
+                  setRenameUnit({
+                    _id: activeWindow._id,
+                    name: activeWindow.name,
+                    label: 'Window / Wall',
+                  })
+                }
+                className="rounded-lg border border-slate-200 bg-white p-1 text-slate-500 hover:bg-slate-100"
+                title="Rename active window / wall"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                data-sound="delete"
+                onClick={() => setConfirmDeleteUnit({ ...activeWindow, label: 'Window / Wall' })}
+                className="rounded-lg border border-slate-200 bg-white p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                title="Delete active window / wall"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Scrollable Center Body */}
       <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
         {!activeUnit ? (
-          <div className="rounded-xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
-            Click <strong>+ Add Unit</strong> above to add a Window, Door Frame, Wall, or Floor to{' '}
-            <strong>{activeRoom.name}</strong>.
+          <div className="rounded-xl bg-white border border-slate-200 p-8 sm:p-10 text-center space-y-3">
+            <p className="text-sm text-slate-500">
+              No {topUnitLabel.toLowerCase()} added to <strong>{activeRoom.name}</strong> yet. Click{' '}
+              <strong>+ Add {topUnitLabel}</strong> to{' '}
+              {isProjectHierarchy
+                ? 'add a Flat, Office, or Room.'
+                : 'add a Window, Balcony, Door Frame, or Spot.'}
+            </p>
+            <button
+              type="button"
+              data-sound="add"
+              onClick={() => openAddUnitModal(null)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-xs font-bold shadow-xs"
+            >
+              <Plus className="h-4 w-4" /> Add {topUnitLabel}
+            </button>
+          </div>
+        ) : isProjectHierarchy && !activeWindow ? (
+          <div className="rounded-xl bg-white border border-slate-200 p-8 sm:p-10 text-center space-y-3">
+            <p className="text-sm text-slate-500">
+              No window / wall added to <strong>{activeUnit.name}</strong> yet. Click{' '}
+              <strong>+ Add Window / Wall</strong> to add a Window, Wall, Kitchen, or Bath.
+            </p>
+            <button
+              type="button"
+              data-sound="add"
+              onClick={() => openAddUnitModal(activeUnit._id)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold shadow-xs"
+            >
+              <Plus className="h-4 w-4" /> Add Window / Wall
+            </button>
           </div>
         ) : (
           <>
@@ -711,7 +866,9 @@ export default function MeasurementRegister({
               />
             ) : (
               <div className="rounded-xl bg-white border border-slate-200 p-6 flex items-center justify-between">
-                <span className="text-sm text-slate-500">No categories added to this unit yet.</span>
+                <span className="text-sm text-slate-500">
+                  No categories added to this window / wall yet.
+                </span>
                 <button
                   type="button"
                   onClick={() => setAddCatOpen(true)}
@@ -722,14 +879,16 @@ export default function MeasurementRegister({
               </div>
             )}
 
-            {/* 3. Unified Ledger Table showing all measurements added for the Unit / Room */}
+            {/* 3. Unified Ledger Table showing all measurements added */}
             <div className="rounded-xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200">
                 <div className="flex items-center gap-2">
                   <h4 className="font-bold text-xs uppercase tracking-wide text-slate-700">
                     {tableScope === 'room_all'
                       ? `${activeRoom.name} — All Entries`
-                      : `${activeUnit.name} — Added Measurements`}
+                      : tableScope === 'flat_all'
+                      ? `${activeUnit.name} — All Windows / Walls`
+                      : `${measurementTarget?.name || ''} — Added Measurements`}
                   </h4>
                   <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
                     {ledgerRows.length} rows
@@ -739,6 +898,7 @@ export default function MeasurementRegister({
                 <div className="no-scrollbar flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5 text-[11px] font-semibold overflow-x-auto max-w-full">
                   <button
                     type="button"
+                    data-sound="tab"
                     onClick={() => setTableScope('unit_all')}
                     className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                       tableScope === 'unit_all'
@@ -746,11 +906,12 @@ export default function MeasurementRegister({
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    All in {activeUnit.name}
+                    All in {measurementTarget?.name || ''}
                   </button>
                   {activeGroup && (
                     <button
                       type="button"
+                      data-sound="tab"
                       onClick={() => setTableScope('selected_cat')}
                       className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                         tableScope === 'selected_cat'
@@ -761,9 +922,24 @@ export default function MeasurementRegister({
                       Only {activeGroup.categoryNameSnapshot}
                     </button>
                   )}
+                  {isProjectHierarchy && (activeUnit.windows || []).length > 1 && (
+                    <button
+                      type="button"
+                      data-sound="tab"
+                      onClick={() => setTableScope('flat_all')}
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
+                        tableScope === 'flat_all'
+                          ? 'bg-[#262930] text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      All {activeUnit.name}
+                    </button>
+                  )}
                   {(activeRoom.units || []).length > 1 && (
                     <button
                       type="button"
+                      data-sound="tab"
                       onClick={() => setTableScope('room_all')}
                       className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 ${
                         tableScope === 'room_all'
@@ -771,7 +947,7 @@ export default function MeasurementRegister({
                           : 'text-slate-600 hover:bg-slate-100'
                       }`}
                     >
-                      Whole Room
+                      {isProjectHierarchy ? 'Whole Floor' : 'Whole Flat / Room'}
                     </button>
                   )}
                 </div>
@@ -931,7 +1107,7 @@ export default function MeasurementRegister({
                                   DEDUCT
                                 </span>
                               )}
-                              {tableScope === 'room_all' && (
+                              {(tableScope === 'room_all' || tableScope === 'flat_all') && (
                                 <span className="text-[11px] text-slate-500 font-medium">
                                   · {row.unitName}
                                 </span>
@@ -956,6 +1132,7 @@ export default function MeasurementRegister({
                             <div className="flex items-center gap-0.5">
                               <button
                                 type="button"
+                                data-sound="edit"
                                 onClick={() => startEditRow(row)}
                                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                                 title="Edit row"
@@ -964,6 +1141,7 @@ export default function MeasurementRegister({
                               </button>
                               <button
                                 type="button"
+                                data-sound="delete"
                                 onClick={() => deleteRow(row.groupId, row._id)}
                                 className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                                 title="Delete row"
@@ -984,7 +1162,11 @@ export default function MeasurementRegister({
                       <tr>
                         <th className="px-4 py-2 w-8">#</th>
                         <th className="px-3 py-2">Category</th>
-                        {tableScope === 'room_all' && <th className="px-3 py-2">Unit</th>}
+                        {(tableScope === 'room_all' || tableScope === 'flat_all') && (
+                          <th className="px-3 py-2">
+                            {tableScope === 'flat_all' || !isProjectHierarchy ? 'Window / Wall' : 'Flat / Room'}
+                          </th>
+                        )}
                         <th className="px-3 py-2">Measurement</th>
                         <th className="px-3 py-2 text-right">Result</th>
                         <th className="px-3 py-2 text-right">Amount</th>
@@ -999,7 +1181,7 @@ export default function MeasurementRegister({
                             <tr key={row._id} className="bg-amber-50/50">
                               <td className="px-4 py-2 text-slate-400">{idx + 1}</td>
                               <td className="px-3 py-2 font-bold text-slate-700">{row.categoryName}</td>
-                              {tableScope === 'room_all' && (
+                              {(tableScope === 'room_all' || tableScope === 'flat_all') && (
                                 <td className="px-3 py-2 text-slate-500">{row.unitName}</td>
                               )}
                               <td className="px-3 py-2 flex flex-wrap gap-1.5 items-center">
@@ -1134,7 +1316,7 @@ export default function MeasurementRegister({
                                 </span>
                               )}
                             </td>
-                            {tableScope === 'room_all' && (
+                            {(tableScope === 'room_all' || tableScope === 'flat_all') && (
                               <td className="px-3 py-2 text-slate-600 font-medium">{row.unitName}</td>
                             )}
                             <td className="px-3 py-2 font-mono text-slate-700">{expr}</td>
@@ -1153,15 +1335,19 @@ export default function MeasurementRegister({
                             <td className="px-4 py-2 text-right space-x-1 whitespace-nowrap">
                               <button
                                 type="button"
+                                data-sound="edit"
                                 onClick={() => startEditRow(row)}
                                 className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                                title="Edit row"
                               >
                                 <Pencil className="h-3.5 w-3.5" />
                               </button>
                               <button
                                 type="button"
+                                data-sound="delete"
                                 onClick={() => deleteRow(row.groupId, row._id)}
                                 className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                title="Delete row"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1179,20 +1365,33 @@ export default function MeasurementRegister({
         )}
       </div>
 
-      {/* Add Unit Modal */}
+      {/* Add Flat / Room or Window Modal */}
       <Modal
         open={addUnitOpen}
-        onClose={() => setAddUnitOpen(false)}
-        title={`Add Unit to "${activeRoom.name}"`}
+        onClose={() => {
+          setAddUnitOpen(false);
+          setAddParentUnitId(null);
+        }}
+        title={
+          addParentUnitId
+            ? `Add Window / Wall to "${activeUnit?.name || ''}"`
+            : `Add ${topUnitLabel} to "${activeRoom.name}"`
+        }
       >
         <form onSubmit={handleAddUnit} className="space-y-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Unit Name</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {addParentUnitId || !isProjectHierarchy ? 'Window / Wall Name' : 'Flat / Room Name'}
+            </label>
             <input
               type="text"
               value={unitName}
               onChange={(e) => setUnitName(e.target.value)}
-              placeholder="e.g. Window 1, Door Frame, Wall & Floor"
+              placeholder={
+                addParentUnitId || !isProjectHierarchy
+                  ? 'e.g. Window 1, Wall 1, Balcony, Kitchen Wall'
+                  : 'e.g. Flat 101, Office 618, Hall, Kitchen'
+              }
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               required
               autoFocus
@@ -1201,20 +1400,27 @@ export default function MeasurementRegister({
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setAddUnitOpen(false)}
+              onClick={() => {
+                setAddUnitOpen(false);
+                setAddParentUnitId(null);
+              }}
               className="rounded-lg border px-4 py-2 text-sm"
             >
               Cancel
             </button>
             <button type="submit" className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white">
-              Add Unit
+              Add {addParentUnitId ? 'Window / Wall' : topUnitLabel}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Rename Unit Modal */}
-      <Modal open={Boolean(renameUnit)} onClose={() => setRenameUnit(null)} title="Rename Unit">
+      {/* Rename Flat / Room or Window Modal */}
+      <Modal
+        open={Boolean(renameUnit)}
+        onClose={() => setRenameUnit(null)}
+        title={`Rename ${renameUnit?.label || 'Flat / Room'}`}
+      >
         {renameUnit && (
           <form onSubmit={handleRenameUnit} className="space-y-3">
             <input
@@ -1244,7 +1450,7 @@ export default function MeasurementRegister({
           setAddCatOpen(false);
           setNewCustomCatOpen(false);
         }}
-        title={`Add Category to "${activeUnit?.name || ''}"`}
+        title={`Add Category to "${measurementTarget?.name || ''}"`}
         maxWidth="max-w-xl"
       >
         {!newCustomCatOpen ? (
@@ -1378,8 +1584,12 @@ export default function MeasurementRegister({
         open={Boolean(confirmDeleteUnit)}
         onClose={() => setConfirmDeleteUnit(null)}
         onConfirm={handleDeleteUnit}
-        title="Delete Unit"
-        message={`Delete "${confirmDeleteUnit?.name}" and all measurements inside it?`}
+        title={`Delete ${confirmDeleteUnit?.label || 'Flat / Room'}`}
+        message={`Delete "${confirmDeleteUnit?.name}" and all ${
+          confirmDeleteUnit?.label === 'Flat / Room' && isProjectHierarchy
+            ? 'windows and measurements'
+            : 'measurements'
+        } inside it?`}
       />
     </div>
   );

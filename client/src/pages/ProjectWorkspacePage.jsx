@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Plus, Pencil, Trash2, Copy, ArrowLeft, Calculator, Receipt, ChevronRight } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
+import { useApp } from '../context/AppContext.jsx';
 import { formatINR } from '../utils/formatters.js';
 import MeasurementRegister from '../components/MeasurementRegister.jsx';
 import RightBillPanel from '../components/RightBillPanel.jsx';
@@ -10,24 +11,36 @@ import ProjectSettingsTab from '../components/ProjectSettingsTab.jsx';
 import Modal from '../components/Modal.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
 
-const ROOM_PRESETS = [
+const FLOOR_LEVEL_PRESETS = [
+  'Ground Floor',
+  'First Floor',
+  'Second Floor',
+  'Third Floor',
+  'Fourth Floor',
+  'Penthouse / Terrace',
+  'Parking / Lobby',
+];
+
+const FLAT_ROOM_PRESETS = [
   'Hall',
   'Kitchen',
   'Master Bedroom',
   'Kids Room',
   'Wash Area',
   'Common Bathroom',
-  'Full body Windows',
+  'Flat 101',
 ];
 
 export default function ProjectWorkspacePage() {
   const { id } = useParams();
+  const { rightPanelOpen } = useApp();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [selectedRoomId, setSelectedRoomId] = useState('');
   const [selectedUnitId, setSelectedUnitId] = useState('');
+  const [selectedWindowId, setSelectedWindowId] = useState('');
   const [centerMode, setCenterMode] = useState('register'); // 'register' | 'invoices' | 'rates'
   const [mobileTab, setMobileTab] = useState('measure'); // 'measure' | 'bill'
 
@@ -43,8 +56,10 @@ export default function ProjectWorkspacePage() {
       const data = await apiRequest(`/projects/${id}/summary`);
       setSummary(data);
       const firstRoom = data.rooms?.[0];
+      const firstUnit = firstRoom?.units?.[0];
       setSelectedRoomId(firstRoom?._id || '');
-      setSelectedUnitId(firstRoom?.units?.[0]?._id || '');
+      setSelectedUnitId(firstUnit?._id || '');
+      setSelectedWindowId(firstUnit?.windows?.[0]?._id || '');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -69,17 +84,34 @@ export default function ProjectWorkspacePage() {
     );
   }
 
+  const isProjectHierarchy = summary.project?.hierarchyMode === 'project';
+  const sidebarLabel = isProjectHierarchy ? 'Floor / Area' : 'Flat / Room';
+  const sidebarPlural = isProjectHierarchy ? 'Floors / Areas' : 'Flats / Rooms';
+  const sidebarPresets = isProjectHierarchy ? FLOOR_LEVEL_PRESETS : FLAT_ROOM_PRESETS;
   const rooms = summary.rooms || [];
   const activeRoom = rooms.find((r) => r._id === selectedRoomId) || rooms[0] || null;
   const activeUnit =
     (activeRoom?.units || []).find((u) => u._id === selectedUnitId) ||
     activeRoom?.units?.[0] ||
     null;
+  const activeWindow = isProjectHierarchy
+    ? (activeUnit?.windows || []).find((w) => w._id === selectedWindowId) ||
+      activeUnit?.windows?.[0] ||
+      null
+    : null;
 
   function handleSelectRoom(room) {
+    const firstUnit = room.units?.[0];
     setSelectedRoomId(room._id);
-    setSelectedUnitId(room.units?.[0]?._id || '');
+    setSelectedUnitId(firstUnit?._id || '');
+    setSelectedWindowId(firstUnit?.windows?.[0]?._id || '');
     setCenterMode('register');
+  }
+
+  function handleSelectUnit(unitId) {
+    setSelectedUnitId(unitId);
+    const nextUnit = (activeRoom?.units || []).find((u) => u._id === unitId);
+    setSelectedWindowId(nextUnit?.windows?.[0]?._id || '');
   }
 
   async function handleAddRoom(e) {
@@ -87,7 +119,7 @@ export default function ProjectWorkspacePage() {
     if (!roomName.trim()) return;
     const res = await apiRequest(`/projects/${summary.project._id}/rooms`, {
       method: 'POST',
-      body: { name: roomName.trim(), createDefaultUnit: true, defaultUnitName: 'Window 1' },
+      body: { name: roomName.trim() },
     });
     setRoomName('');
     setAddRoomOpen(false);
@@ -127,6 +159,7 @@ export default function ProjectWorkspacePage() {
       <div className="lg:hidden grid grid-cols-2 bg-[#262930] text-white text-xs font-bold shrink-0 border-b border-slate-700">
         <button
           type="button"
+          data-sound="tab"
           onClick={() => setMobileTab('measure')}
           className={`py-2.5 px-3 flex items-center justify-center gap-1.5 border-r border-slate-700 transition-colors ${
             mobileTab === 'measure' ? 'bg-emerald-600 text-white' : 'text-slate-300'
@@ -137,6 +170,7 @@ export default function ProjectWorkspacePage() {
         </button>
         <button
           type="button"
+          data-sound="tab"
           onClick={() => setMobileTab('bill')}
           className={`py-2.5 px-3 flex items-center justify-center gap-1.5 transition-colors ${
             mobileTab === 'bill' ? 'bg-red-600 text-white' : 'text-slate-300'
@@ -156,7 +190,7 @@ export default function ProjectWorkspacePage() {
         <div className="px-3.5 py-2.5 lg:py-3 border-b border-slate-700/80 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Rooms / Areas
+              {sidebarPlural}
             </div>
             <div className="text-xs font-extrabold text-white truncate">
               {summary.project.projectName}
@@ -167,25 +201,28 @@ export default function ProjectWorkspacePage() {
               <div className="flex lg:hidden items-center gap-0.5 mr-1">
                 <button
                   type="button"
+                  data-sound="add"
                   onClick={() => handleDuplicateRoom(activeRoom)}
                   className="p-1.5 rounded bg-slate-800 text-slate-300"
-                  title="Duplicate Active Room"
+                  title={`Duplicate Active ${sidebarLabel}`}
                 >
                   <Copy className="h-3 w-3" />
                 </button>
                 <button
                   type="button"
+                  data-sound="edit"
                   onClick={() => setRenameRoom({ _id: activeRoom._id, name: activeRoom.name })}
                   className="p-1.5 rounded bg-slate-800 text-slate-300"
-                  title="Rename Active Room"
+                  title={`Rename Active ${sidebarLabel}`}
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
                 <button
                   type="button"
+                  data-sound="delete"
                   onClick={() => setConfirmDeleteRoom(activeRoom)}
                   className="p-1.5 rounded bg-slate-800 text-rose-400"
-                  title="Delete Active Room"
+                  title={`Delete Active ${sidebarLabel}`}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -193,9 +230,10 @@ export default function ProjectWorkspacePage() {
             )}
             <button
               type="button"
+              data-sound="add"
               onClick={() => setAddRoomOpen(true)}
               className="rounded-md bg-emerald-500 hover:bg-emerald-600 text-white p-1.5 shrink-0"
-              title="Add Room"
+              title={`Add ${sidebarLabel}`}
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
@@ -205,7 +243,7 @@ export default function ProjectWorkspacePage() {
         <div className="no-scrollbar flex lg:flex-col overflow-x-auto lg:overflow-y-auto lg:flex-1 divide-x lg:divide-x-0 lg:divide-y divide-slate-800/70">
           {rooms.length === 0 && (
             <div className="p-3 lg:p-4 text-xs text-slate-400">
-              No areas yet. Tap <span className="text-emerald-400 font-bold">+</span> above to add a Room / Area.
+              No {sidebarPlural.toLowerCase()} yet. Tap <span className="text-emerald-400 font-bold">+</span> above to add a {sidebarLabel}.
             </div>
           )}
           {rooms.map((room) => {
@@ -213,6 +251,9 @@ export default function ProjectWorkspacePage() {
             return (
               <div
                 key={room._id}
+                role="button"
+                tabIndex={0}
+                data-sound="tab"
                 onClick={() => handleSelectRoom(room)}
                 className={`group px-3.5 py-2 lg:py-2.5 cursor-pointer flex items-center justify-between gap-2 transition-colors shrink-0 lg:shrink ${
                   isSel
@@ -237,25 +278,28 @@ export default function ProjectWorkspacePage() {
                 >
                   <button
                     type="button"
+                    data-sound="add"
                     onClick={() => handleDuplicateRoom(room)}
                     className="p-1 rounded hover:bg-black/20"
-                    title="Duplicate Room"
+                    title={`Duplicate ${sidebarLabel}`}
                   >
                     <Copy className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
+                    data-sound="edit"
                     onClick={() => setRenameRoom({ _id: room._id, name: room.name })}
                     className="p-1 rounded hover:bg-black/20"
-                    title="Rename Room"
+                    title={`Rename ${sidebarLabel}`}
                   >
                     <Pencil className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
+                    data-sound="delete"
                     onClick={() => setConfirmDeleteRoom(room)}
                     className="p-1 rounded hover:bg-black/20"
-                    title="Delete Room"
+                    title={`Delete ${sidebarLabel}`}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -275,9 +319,12 @@ export default function ProjectWorkspacePage() {
         {centerMode === 'register' && (
           <MeasurementRegister
             summary={summary}
+            isProjectHierarchy={isProjectHierarchy}
             activeRoom={activeRoom}
             activeUnit={activeUnit}
-            onSelectUnit={(unitId) => setSelectedUnitId(unitId)}
+            activeWindow={activeWindow}
+            onSelectUnit={handleSelectUnit}
+            onSelectWindow={(winId) => setSelectedWindowId(winId)}
             onAddRoom={() => setAddRoomOpen(true)}
             onSummaryUpdated={setSummary}
           />
@@ -335,16 +382,18 @@ export default function ProjectWorkspacePage() {
         )}
       </section>
 
-      {/* Column 3: Right Fixed Live Bill & Checkout Panel */}
+      {/* Column 3: Right Fixed Live Bill & Checkout Panel (Collapsible on Desktop) */}
       <div
         className={`${
           mobileTab === 'bill' ? 'flex flex-1 min-h-0' : 'hidden'
-        } lg:flex lg:flex-initial lg:min-h-0`}
+        } ${rightPanelOpen ? 'lg:flex' : 'lg:hidden'} lg:flex-initial lg:min-h-0`}
       >
         <RightBillPanel
           summary={summary}
+          isProjectHierarchy={isProjectHierarchy}
           activeRoom={activeRoom}
           activeUnit={activeUnit}
+          activeWindow={activeWindow}
           onSummaryUpdated={setSummary}
           onOpenRates={() => {
             setCenterMode('rates');
@@ -357,20 +406,24 @@ export default function ProjectWorkspacePage() {
         />
       </div>
 
-      {/* Room Modals */}
-      <Modal open={addRoomOpen} onClose={() => setAddRoomOpen(false)} title="Add Room / Area">
+      {/* Sidebar Entity Modals (Floor/Area in Project mode, Flat/Room in Floor mode) */}
+      <Modal open={addRoomOpen} onClose={() => setAddRoomOpen(false)} title={`Add ${sidebarLabel}`}>
         <form onSubmit={handleAddRoom} className="space-y-4">
           <input
             type="text"
             value={roomName}
             onChange={(e) => setRoomName(e.target.value)}
-            placeholder="e.g. Hall, Wash Area, Common Bathroom"
+            placeholder={
+              isProjectHierarchy
+                ? 'e.g. Ground Floor, First Floor, Second Floor'
+                : 'e.g. Flat 101, Hall, Kitchen, Master Bedroom'
+            }
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
             required
             autoFocus
           />
           <div className="flex flex-wrap gap-1.5">
-            {ROOM_PRESETS.map((preset) => (
+            {sidebarPresets.map((preset) => (
               <button
                 key={preset}
                 type="button"
@@ -386,13 +439,13 @@ export default function ProjectWorkspacePage() {
               Cancel
             </button>
             <button type="submit" className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white">
-              Add Room
+              Add {sidebarLabel}
             </button>
           </div>
         </form>
       </Modal>
 
-      <Modal open={Boolean(renameRoom)} onClose={() => setRenameRoom(null)} title="Rename Room">
+      <Modal open={Boolean(renameRoom)} onClose={() => setRenameRoom(null)} title={`Rename ${sidebarLabel}`}>
         {renameRoom && (
           <form onSubmit={handleRenameRoom} className="space-y-4">
             <input
@@ -418,8 +471,10 @@ export default function ProjectWorkspacePage() {
         open={Boolean(confirmDeleteRoom)}
         onClose={() => setConfirmDeleteRoom(null)}
         onConfirm={handleDeleteRoom}
-        title="Delete Room"
-        message={`Delete room "${confirmDeleteRoom?.name}" and all units inside it?`}
+        title={`Delete ${sidebarLabel}`}
+        message={`Delete ${sidebarLabel.toLowerCase()} "${confirmDeleteRoom?.name}" and all ${
+          isProjectHierarchy ? 'flats/rooms and windows/walls' : 'windows/walls'
+        } inside it?`}
       />
     </div>
   );

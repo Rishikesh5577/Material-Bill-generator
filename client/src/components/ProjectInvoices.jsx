@@ -12,9 +12,14 @@ export default function ProjectInvoices({ summary }) {
   const [documentType, setDocumentType] = useState('Invoice');
   const [creating, setCreating] = useState(false);
 
-  const allUnits = (rooms || []).flatMap((r) =>
+  const isProjectHierarchy = project?.hierarchyMode === 'project';
+  const allFlats = (rooms || []).flatMap((r) =>
     (r.units || []).map((u) => ({ ...u, roomName: r.name }))
   );
+  const allWindows = allFlats.flatMap((u) =>
+    (u.windows || []).map((w) => ({ ...w, flatName: u.name, roomName: u.roomName }))
+  );
+  const windowChoices = isProjectHierarchy ? allWindows : allFlats;
 
   async function loadInvoices() {
     const list = await apiRequest(`/invoices?projectId=${project._id}`);
@@ -68,20 +73,24 @@ export default function ProjectInvoices({ summary }) {
               onChange={(e) => {
                 const next = e.target.value;
                 setScopeType(next);
-                if (next === 'window' && allUnits[0]) setScopeId(allUnits[0]._id);
+                if (next === 'window' && windowChoices[0]) setScopeId(windowChoices[0]._id);
+                if (next === 'flat' && allFlats[0]) setScopeId(allFlats[0]._id);
                 if (next === 'room' && rooms[0]) setScopeId(rooms[0]._id);
               }}
               className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
             >
               <option value="project">Full Consolidated Project</option>
-              <option value="room">Single Room / Area</option>
-              <option value="window">Single Window / Unit</option>
+              <option value="room">{isProjectHierarchy ? 'Single Floor / Area' : 'Single Flat / Room'}</option>
+              {isProjectHierarchy && <option value="flat">Single Flat / Room</option>}
+              <option value="window">Single Window / Wall</option>
             </select>
           </div>
 
           {scopeType === 'room' && (
             <div className="flex-1 min-w-[165px]">
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Room</label>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {isProjectHierarchy ? 'Select Floor / Area' : 'Select Flat / Room'}
+              </label>
               <select
                 value={scopeId}
                 onChange={(e) => setScopeId(e.target.value)}
@@ -97,18 +106,38 @@ export default function ProjectInvoices({ summary }) {
             </div>
           )}
 
-          {scopeType === 'window' && (
+          {scopeType === 'flat' && (
             <div className="flex-1 min-w-[165px]">
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Window / Unit</label>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Flat / Room</label>
               <select
                 value={scopeId}
                 onChange={(e) => setScopeId(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
                 required
               >
-                {allUnits.map((u) => (
+                {allFlats.map((u) => (
                   <option key={u._id} value={u._id}>
                     {u.roomName} › {u.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {scopeType === 'window' && (
+            <div className="flex-1 min-w-[165px]">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Select Window / Wall
+              </label>
+              <select
+                value={scopeId}
+                onChange={(e) => setScopeId(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs bg-white focus:border-blue-600 focus:outline-none"
+                required
+              >
+                {windowChoices.map((u) => (
+                  <option key={u._id} value={u._id}>
+                    {u.roomName} › {u.flatName ? `${u.flatName} › ` : ''}{u.name}
                   </option>
                 ))}
               </select>

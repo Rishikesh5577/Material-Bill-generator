@@ -132,8 +132,16 @@ router.get('/', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const { customerId, projectName, siteAddress, billDate, status, notes, createDefaultRoom } =
-      req.body;
+    const {
+      customerId,
+      projectName,
+      siteAddress,
+      billDate,
+      status,
+      notes,
+      createDefaultRoom,
+      hierarchyMode,
+    } = req.body;
 
     if (!customerId) {
       return res.status(400).json({ error: 'Customer is required' });
@@ -170,6 +178,7 @@ router.post('/', async (req, res, next) => {
       siteAddress: String(siteAddress || customer.address || '').trim(),
       billDate: billDate ? new Date(billDate) : new Date(),
       status: status || 'In Progress',
+      hierarchyMode: hierarchyMode === 'project' ? 'project' : 'floor',
       calculationMode: req.body.calculationMode || settings.calculationMode || 'exact_inches',
       amountRounding: req.body.amountRounding || settings.amountRounding || 'nearest',
       categoryRates,

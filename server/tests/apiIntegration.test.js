@@ -322,6 +322,84 @@ test('Default calculation method is saved per project/bill and unaffected when g
   assert.ok(custLite.data.totalCount >= 3);
 });
 
+test('Project hierarchyMode supports Floor -> Flat/Room -> Window 3-level billing and PDFs', async () => {
+  const cRes = await api('/customers', {
+    method: 'POST',
+    body: { name: 'Gera Builder', mobile: '9322330456' },
+  });
+  assert.equal(cRes.status, 201);
+
+  const pRes = await api('/projects', {
+    method: 'POST',
+    body: {
+      customerId: cRes.data._id,
+      projectName: 'Gera Tower A',
+      hierarchyMode: 'project',
+    },
+  });
+  assert.equal(pRes.status, 201);
+  assert.equal(pRes.data.project.hierarchyMode, 'project');
+
+  const floorRes = await api(`/projects/${pRes.data.project._id}/rooms`, {
+    method: 'POST',
+    body: { name: 'Third Floor' },
+  });
+  assert.equal(floorRes.status, 201);
+
+  const flatRes = await api(`/rooms/${floorRes.data.room._id}/units`, {
+    method: 'POST',
+    body: { name: 'Office 618' },
+  });
+  assert.equal(flatRes.status, 201);
+  // Flat container in project mode should not auto-attach categories directly
+  const flatSummaryEmpty = await api(`/units/${flatRes.data.unit._id}/summary`);
+  assert.equal(flatSummaryEmpty.data.rooms[0].units[0].groups.length, 0);
+
+  const win1Res = await api(`/rooms/${floorRes.data.room._id}/units`, {
+    method: 'POST',
+    body: { name: 'Window 1', parentUnitId: flatRes.data.unit._id },
+  });
+  assert.equal(win1Res.status, 201);
+  assert.equal(String(win1Res.data.unit.parentUnitId), String(flatRes.data.unit._id));
+
+  const catRes = await api('/categories', {
+    method: 'POST',
+    body: { name: 'Granite Frame', calculationType: 'feet_inches_nag', defaultRate: 100 },
+  });
+  assert.equal(catRes.status, 201);
+
+  const grpRes = await api(`/units/${win1Res.data.unit._id}/measurement-groups`, {
+    method: 'POST',
+    body: { categoryId: catRes.data._id },
+  });
+  assert.equal(grpRes.status, 201);
+
+  const rowRes = await api(`/measurement-groups/${grpRes.data.group._id}/rows`, {
+    method: 'POST',
+    body: { lengthInput: '3.0', nag: 2 },
+  });
+  assert.equal(rowRes.status, 201);
+  assert.equal(rowRes.data.summary.totals.categoriesSubtotal, 600);
+  assert.equal(rowRes.data.summary.rooms[0].units[0].windows[0].unitTotal, 600);
+  assert.equal(rowRes.data.summary.rooms[0].units[0].unitTotal, 600);
+
+  // Flat-level summary & invoice snapshot should include child window measurements
+  const flatSum = await api(`/units/${flatRes.data.unit._id}/summary`);
+  assert.equal(flatSum.status, 200);
+  assert.equal(flatSum.data.totals.netPayable, 600);
+
+  const invRes = await api(`/projects/${pRes.data.project._id}/invoices`, {
+    method: 'POST',
+    body: { scopeType: 'flat', scopeId: flatRes.data.unit._id, documentType: 'Invoice' },
+  });
+  assert.equal(invRes.status, 201);
+  assert.equal(invRes.data.netPayable, 600);
+
+  const pdfRes = await fetch(`${baseUrl}/api/projects/${pRes.data.project._id}/pdf`);
+  assert.equal(pdfRes.status, 200);
+  assert.equal(pdfRes.headers.get('content-type'), 'application/pdf');
+});
+
 test('Login, cookie session, and logout protect API endpoints when requireAuth is enabled', async () => {
   // Enable requireAuth
   const enableRes = await api('/settings', {

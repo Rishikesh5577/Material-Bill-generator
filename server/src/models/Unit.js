@@ -14,6 +14,12 @@ const unitSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    parentUnitId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Unit',
+      default: null,
+      index: true,
+    },
     name: { type: String, required: [true, 'Unit / Window name is required'], trim: true },
     unitType: { type: String, default: 'Window', trim: true },
     sortOrder: { type: Number, default: 0 },

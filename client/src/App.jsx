@@ -8,6 +8,7 @@ import CustomersPage from './pages/CustomersPage.jsx';
 import CustomerDetailPage from './pages/CustomerDetailPage.jsx';
 import ProjectsPage from './pages/ProjectsPage.jsx';
 import ProjectWorkspacePage from './pages/ProjectWorkspacePage.jsx';
+import NewTerminalPage from './pages/NewTerminalPage.jsx';
 import CategoriesPage from './pages/CategoriesPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import AccessControlPage from './pages/AccessControlPage.jsx';
@@ -91,6 +92,14 @@ function AppRoutes() {
           element={
             <RequirePage pageKey="projects">
               <ProjectsPage />
+            </RequirePage>
+          }
+        />
+        <Route
+          path="terminal/new"
+          element={
+            <RequirePage pageKey="terminal">
+              <NewTerminalPage />
             </RequirePage>
           }
         />

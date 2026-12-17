@@ -46,14 +46,17 @@ router.post('/projects/:projectId/invoices', async (req, res, next) => {
     let roomId = null;
     let unitId = null;
 
-    if (scopeType === 'window') {
-      if (!req.body.scopeId) return res.status(400).json({ error: 'Unit ID is required for window invoice' });
+    if (scopeType === 'window' || scopeType === 'flat') {
+      if (!req.body.scopeId) {
+        return res.status(400).json({ error: 'Unit ID is required for flat/window invoice' });
+      }
       const unit = await Unit.findById(req.body.scopeId).lean();
       if (!unit) return res.status(404).json({ error: 'Unit not found' });
       const room = await Room.findById(unit.roomId).lean();
+      const parentFlat = unit.parentUnitId ? await Unit.findById(unit.parentUnitId).lean() : null;
       unitId = unit._id;
       scopeId = unit._id;
-      scopeName = `${room ? `${room.name} - ` : ''}${unit.name}`;
+      scopeName = [room?.name, parentFlat?.name, unit.name].filter(Boolean).join(' - ');
     } else if (scopeType === 'room') {
       if (!req.body.scopeId) return res.status(400).json({ error: 'Room ID is required for room invoice' });
       const room = await Room.findById(req.body.scopeId).lean();
@@ -97,6 +100,7 @@ router.post('/projects/:projectId/invoices', async (req, res, next) => {
         projectNumber: project.projectNumber,
         projectName: project.projectName,
         siteAddress: project.siteAddress,
+        hierarchyMode: project.hierarchyMode || 'floor',
         calculationMode: project.calculationMode,
         amountRounding: project.amountRounding,
       },
@@ -151,7 +155,11 @@ router.get('/invoices/:invoiceId/pdf', async (req, res, next) => {
         scopeLabel:
           invoice.scopeType === 'project'
             ? 'Full Consolidated Project'
-            : `${invoice.scopeType.toUpperCase()}: ${invoice.scopeName}`,
+            : invoice.scopeType === 'room'
+            ? `${invoice.projectSnapshot?.hierarchyMode === 'project' ? 'FLOOR / AREA' : 'FLAT / ROOM'}: ${invoice.scopeName}`
+            : invoice.scopeType === 'flat'
+            ? `FLAT / ROOM: ${invoice.scopeName}`
+            : `WINDOW / WALL: ${invoice.scopeName}`,
         business: invoice.businessSnapshot,
         customer: invoice.customerSnapshot,
         project: invoice.projectSnapshot,

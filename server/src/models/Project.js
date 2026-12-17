@@ -54,6 +54,11 @@ const projectSchema = new mongoose.Schema(
       default: 'In Progress',
       index: true,
     },
+    hierarchyMode: {
+      type: String,
+      enum: ['floor', 'project'],
+      default: 'floor',
+    },
     calculationMode: {
       type: String,
       enum: CALCULATION_MODES,

@@ -21,7 +21,7 @@ const invoiceSchema = new mongoose.Schema(
     },
     scopeType: {
       type: String,
-      enum: ['window', 'room', 'project'],
+      enum: ['window', 'flat', 'room', 'project'],
       required: true,
     },
     scopeId: { type: mongoose.Schema.Types.ObjectId, required: true },

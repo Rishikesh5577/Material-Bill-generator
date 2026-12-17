@@ -65,22 +65,40 @@ export async function computeScopeSummary({ projectId, roomId = null, unitId = n
 
   const unitFilter = { projectId: project._id };
   if (roomId) unitFilter.roomId = roomId;
-  if (unitId) unitFilter._id = unitId;
 
-  const units = await Unit.find(unitFilter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  let units = [];
+  let scopeUnit = null;
+  let parentFlatForSingleWindow = null;
 
-  if (unitId && units.length > 0) {
-    const targetRoomId = String(units[0].roomId);
-    rooms = rooms.filter((r) => String(r._id) === targetRoomId);
-    if (rooms.length === 0) {
-      const parentRoom = await Room.findById(targetRoomId).lean();
-      if (parentRoom) rooms = [parentRoom];
+  if (unitId) {
+    scopeUnit = await Unit.findById(unitId).lean();
+    if (scopeUnit) {
+      if (scopeUnit.parentUnitId) {
+        parentFlatForSingleWindow = await Unit.findById(scopeUnit.parentUnitId).lean();
+        units = parentFlatForSingleWindow ? [parentFlatForSingleWindow, scopeUnit] : [scopeUnit];
+      } else {
+        const childWindows = await Unit.find({ parentUnitId: scopeUnit._id })
+          .sort({ sortOrder: 1, createdAt: 1 })
+          .lean();
+        units = [scopeUnit, ...childWindows];
+      }
+      const targetRoomId = String(scopeUnit.roomId);
+      rooms = rooms.filter((r) => String(r._id) === targetRoomId);
+      if (rooms.length === 0) {
+        const parentRoom = await Room.findById(targetRoomId).lean();
+        if (parentRoom) rooms = [parentRoom];
+      }
     }
+  } else {
+    units = await Unit.find(unitFilter).sort({ sortOrder: 1, createdAt: 1 }).lean();
   }
 
   const groupFilter = { projectId: project._id };
   if (roomId) groupFilter.roomId = roomId;
-  if (unitId) groupFilter.unitId = unitId;
+  if (unitId) {
+    const unitIds = units.map((u) => u._id);
+    groupFilter.unitId = unitIds.length > 0 ? { $in: unitIds } : unitId;
+  }
 
   const groups = await MeasurementGroup.find(groupFilter).sort({ sortOrder: 1, createdAt: 1 }).lean();
 
@@ -91,62 +109,87 @@ export async function computeScopeSummary({ projectId, roomId = null, unitId = n
     groupsByUnit.get(key).push(g);
   }
 
-  const unitsByRoom = new Map();
+  const topUnitsByRoom = new Map();
+  const windowsByParent = new Map();
   for (const u of units) {
-    const key = String(u.roomId);
-    if (!unitsByRoom.has(key)) unitsByRoom.set(key, []);
-    unitsByRoom.get(key).push(u);
+    if (u.parentUnitId) {
+      const pKey = String(u.parentUnitId);
+      if (!windowsByParent.has(pKey)) windowsByParent.set(pKey, []);
+      windowsByParent.get(pKey).push(u);
+    } else {
+      const rKey = String(u.roomId);
+      if (!topUnitsByRoom.has(rKey)) topUnitsByRoom.set(rKey, []);
+      topUnitsByRoom.get(rKey).push(u);
+    }
   }
 
   const categoryAccumulator = new Map();
   const amountByCategoryId = {};
   const amountRounding = project.amountRounding || 'nearest';
 
+  function mapUnitGroups(targetUnitId) {
+    const mapped = (groupsByUnit.get(String(targetUnitId)) || []).map((g) => {
+      const key = g.categoryId ? String(g.categoryId) : `name:${g.categoryNameSnapshot}`;
+      const existing = categoryAccumulator.get(key) || {
+        categoryId: g.categoryId ? String(g.categoryId) : null,
+        categoryName: g.categoryNameSnapshot,
+        calculationType: g.calculationTypeSnapshot,
+        unitLabel: g.unitLabelSnapshot || 'ft',
+        rate: Number(g.rateSnapshot) || 0,
+        totalQuantity: 0,
+        totalAmount: 0,
+        rowCount: 0,
+      };
+
+      existing.totalQuantity =
+        Math.round((existing.totalQuantity + (Number(g.categoryTotal) || 0) + Number.EPSILON) * 100) /
+        100;
+      existing.rowCount += (g.rows || []).length;
+      if (g.calculationTypeSnapshot === 'manual_amount') {
+        existing.totalAmount += Number(g.amountTotal) || 0;
+      } else {
+        existing.totalAmount = roundCurrency(
+          existing.totalQuantity * existing.rate,
+          amountRounding
+        );
+      }
+      categoryAccumulator.set(key, existing);
+
+      return {
+        ...g,
+        categoryTotal: Number(g.categoryTotal) || 0,
+        amountTotal: Number(g.amountTotal) || 0,
+      };
+    });
+
+    const total = roundCurrency(
+      mapped.reduce((sum, g) => sum + (Number(g.amountTotal) || 0), 0),
+      amountRounding
+    );
+    return { groups: mapped, total };
+  }
+
   const structuredRooms = rooms.map((room) => {
-    const roomUnits = (unitsByRoom.get(String(room._id)) || []).map((unit) => {
-      const unitGroups = (groupsByUnit.get(String(unit._id)) || []).map((g) => {
-        const key = g.categoryId ? String(g.categoryId) : `name:${g.categoryNameSnapshot}`;
-        const existing = categoryAccumulator.get(key) || {
-          categoryId: g.categoryId ? String(g.categoryId) : null,
-          categoryName: g.categoryNameSnapshot,
-          calculationType: g.calculationTypeSnapshot,
-          unitLabel: g.unitLabelSnapshot || 'ft',
-          rate: Number(g.rateSnapshot) || 0,
-          totalQuantity: 0,
-          totalAmount: 0,
-          rowCount: 0,
-        };
-
-        existing.totalQuantity =
-          Math.round((existing.totalQuantity + (Number(g.categoryTotal) || 0) + Number.EPSILON) * 100) /
-          100;
-        existing.rowCount += (g.rows || []).length;
-        // Recompute category amount from aggregated quantity unless manual_amount
-        if (g.calculationTypeSnapshot === 'manual_amount') {
-          existing.totalAmount += Number(g.amountTotal) || 0;
-        } else {
-          existing.totalAmount = roundCurrency(
-            existing.totalQuantity * existing.rate,
-            amountRounding
-          );
-        }
-        categoryAccumulator.set(key, existing);
-
+    const roomUnits = (topUnitsByRoom.get(String(room._id)) || []).map((unit) => {
+      const direct = mapUnitGroups(unit._id);
+      const childWindows = (windowsByParent.get(String(unit._id)) || []).map((win) => {
+        const wRes = mapUnitGroups(win._id);
         return {
-          ...g,
-          categoryTotal: Number(g.categoryTotal) || 0,
-          amountTotal: Number(g.amountTotal) || 0,
+          ...win,
+          groups: wRes.groups,
+          unitTotal: wRes.total,
         };
       });
 
       const unitTotal = roundCurrency(
-        unitGroups.reduce((sum, g) => sum + (Number(g.amountTotal) || 0), 0),
+        direct.total + childWindows.reduce((sum, w) => sum + w.unitTotal, 0),
         amountRounding
       );
 
       return {
         ...unit,
-        groups: unitGroups,
+        groups: direct.groups,
+        windows: childWindows,
         unitTotal,
       };
     });

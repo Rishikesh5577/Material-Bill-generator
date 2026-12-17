@@ -73,7 +73,7 @@ export default function ProjectsPage() {
             Projects &amp; Bills
           </h1>
           <p className="text-sm text-slate-500">
-            Open any job to enter room measurements, calculate window bills, or generate consolidated PDFs.
+            Open any project to enter floor/area and flat/room measurements, or generate consolidated PDFs.
           </p>
         </div>
         <button
@@ -175,7 +175,7 @@ export default function ProjectsPage() {
                       </div>
                       <div className="text-right text-[11px] text-slate-400 shrink-0">
                         <div>{formatDate(p.billDate)}</div>
-                        <div className="mt-0.5">{p.roomCount || 0} rooms</div>
+                        <div className="mt-0.5">{p.roomCount || 0} floors</div>
                       </div>
                     </div>
 
@@ -243,8 +243,8 @@ export default function ProjectsPage() {
                     <th className="px-4 py-3 w-10">#</th>
                     <th className="px-4 py-3">Bill / Job No</th>
                     <th className="px-4 py-3">Customer</th>
-                    <th className="px-4 py-3">Project / Site Name</th>
-                    <th className="px-4 py-3 text-center">Rooms</th>
+                    <th className="px-4 py-3">Project Name</th>
+                    <th className="px-4 py-3 text-center">Floors</th>
                     <th className="px-4 py-3">Date</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Net Total</th>

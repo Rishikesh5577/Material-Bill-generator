@@ -17,6 +17,7 @@ export function AppProvider({ children }) {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [authBusinessName, setAuthBusinessName] = useState('MeasureBill');
   const [loading, setLoading] = useState(true);
+  const [rightPanelOpen, setRightPanelOpen] = useState(true);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -147,6 +148,8 @@ export function AppProvider({ children }) {
         authBusinessName,
         hasToken: Boolean(getStoredToken()) || Boolean(user && !user.isLocalMode),
         loading,
+        rightPanelOpen,
+        setRightPanelOpen,
         refreshSettings,
         refreshCategories,
         login,

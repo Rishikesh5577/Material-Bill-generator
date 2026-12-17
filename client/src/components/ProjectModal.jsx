@@ -6,6 +6,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
   const [customerName, setCustomerName] = useState('');
   const [customerMobile, setCustomerMobile] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [hierarchyMode, setHierarchyMode] = useState('floor');
   const [siteAddress, setSiteAddress] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
@@ -16,6 +17,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
     if (!open) return;
     setError('');
     setProjectName('');
+    setHierarchyMode('floor');
     setSiteAddress('');
     setNotes('');
     setCustomerName('');
@@ -58,6 +60,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
         body: {
           customerId: targetCustomerId,
           projectName,
+          hierarchyMode,
           siteAddress,
           billDate,
           notes,
@@ -77,7 +80,7 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
       open={open}
       onClose={onClose}
       title="Create New Project / Bill"
-      subtitle="Create a new bill and add rooms or areas from the workspace."
+      subtitle="Create a new project bill and add floors/areas and flats/rooms from the workspace."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -118,16 +121,54 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
 
         <div>
           <label className="block text-sm font-semibold text-slate-700 mb-1">
-            Project / Site / Bill Name <span className="text-rose-600">*</span>
+            Project Name <span className="text-rose-600">*</span>
           </label>
           <input
             type="text"
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}
-            placeholder="e.g. Bill No 2 - Windows & Washrooms"
+            placeholder="e.g. Gera Residences - Tower A"
             className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none"
             required
           />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            Bill Structure <span className="text-rose-600">*</span>
+          </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              data-sound="tab"
+              onClick={() => setHierarchyMode('floor')}
+              className={`text-left rounded-xl border p-2.5 transition-colors ${
+                hierarchyMode === 'floor'
+                  ? 'border-red-600 bg-red-50/70 ring-1 ring-red-500'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-xs font-extrabold text-slate-900">Project From (Floor)</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Flat / Room → Window / Wall → Items
+              </div>
+            </button>
+            <button
+              type="button"
+              data-sound="tab"
+              onClick={() => setHierarchyMode('project')}
+              className={`text-left rounded-xl border p-2.5 transition-colors ${
+                hierarchyMode === 'project'
+                  ? 'border-red-600 bg-red-50/70 ring-1 ring-red-500'
+                  : 'border-slate-200 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <div className="text-xs font-extrabold text-slate-900">Project From (Project)</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Floor → Flat / Room → Window / Wall → Items
+              </div>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

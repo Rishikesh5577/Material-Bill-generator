@@ -2,6 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
+import { installButtonSounds } from './utils/sounds.js';
+
+installButtonSounds();
 
 // Prevent mouse-wheel scrolling from changing focused number inputs (e.g. Nag, Rate, Payment)
 window.addEventListener(

@@ -51,11 +51,16 @@
 }
 
 @media print {
+  html,
+  body,
+  .print-shell {
+    background: #ffffff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
   .no-print {
     display: none !important;
-  }
-  body {
-    background: #ffffff !important;
   }
   .print-sheet {
     box-shadow: none !important;

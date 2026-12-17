@@ -97,15 +97,23 @@ router.post('/rooms/:roomId/duplicate', async (req, res, next) => {
     });
 
     const sourceUnits = await Unit.find({ roomId: sourceRoom._id }).sort({ sortOrder: 1 }).lean();
-    for (const su of sourceUnits) {
+    const parentUnits = sourceUnits.filter((u) => !u.parentUnitId);
+    const childUnits = sourceUnits.filter((u) => u.parentUnitId);
+    const unitIdMap = new Map();
+
+    for (const su of [...parentUnits, ...childUnits]) {
+      const mappedParentId = su.parentUnitId ? unitIdMap.get(String(su.parentUnitId)) || null : null;
       const newUnit = await Unit.create({
         projectId: sourceRoom.projectId,
         roomId: newRoom._id,
+        parentUnitId: mappedParentId,
         name: su.name,
         unitType: su.unitType,
         sortOrder: su.sortOrder,
         notes: su.notes,
       });
+      unitIdMap.set(String(su._id), newUnit._id);
+
       const sourceGroups = await MeasurementGroup.find({ unitId: su._id }).sort({ sortOrder: 1 }).lean();
       for (const sg of sourceGroups) {
         await MeasurementGroup.create({
@@ -175,13 +183,16 @@ router.get('/rooms/:roomId/pdf', async (req, res, next) => {
     const summary = await computeScopeSummary({ projectId: room.projectId, roomId: room._id });
     const business = await getOrCreateSettings();
 
+    const isProjectHierarchy = summary.project?.hierarchyMode === 'project';
     return streamBillingPdf(
       res,
       {
-        title: 'ROOM ESTIMATE / MEASUREMENT SHEET',
+        title: isProjectHierarchy
+          ? 'FLOOR / AREA ESTIMATE / MEASUREMENT SHEET'
+          : 'FLAT / ROOM ESTIMATE / MEASUREMENT SHEET',
         documentNumber: summary.project.projectNumber,
         billDate: summary.project.billDate,
-        scopeLabel: `Area / Room: ${room.name}`,
+        scopeLabel: `${isProjectHierarchy ? 'Floor / Area' : 'Flat / Room'}: ${room.name}`,
         business: business.toObject(),
         customer: summary.customer,
         project: summary.project,
@@ -200,16 +211,28 @@ router.get('/rooms/:roomId/pdf', async (req, res, next) => {
 
 // --- UNITS / WINDOWS ---
 
-async function createUnitWithDefaults(project, room, { name, unitType, notes, categoryIds }) {
-  const lastUnit = await Unit.findOne({ roomId: room._id }).sort({ sortOrder: -1 }).lean();
+async function createUnitWithDefaults(
+  project,
+  room,
+  { name, unitType, notes, categoryIds, parentUnitId = null }
+) {
+  const lastUnit = await Unit.findOne({ roomId: room._id, parentUnitId: parentUnitId || null })
+    .sort({ sortOrder: -1 })
+    .lean();
   const unit = await Unit.create({
     projectId: project._id,
     roomId: room._id,
+    parentUnitId: parentUnitId || null,
     name: String(name).trim(),
     unitType: String(unitType || 'Window').trim(),
     notes: String(notes || '').trim(),
     sortOrder: (lastUnit?.sortOrder || 0) + 1,
   });
+
+  // In 3-level project hierarchy, top-level Flat/Room is a container for Window sub-units
+  if (project.hierarchyMode === 'project' && !parentUnitId) {
+    return unit;
+  }
 
   let catsToAdd = [];
   if (Array.isArray(categoryIds) && categoryIds.length > 0) {
@@ -251,12 +274,25 @@ router.post('/rooms/:roomId/units', async (req, res, next) => {
     const project = await Project.findOne({ _id: room.projectId, isDeleted: false });
     if (!project) return res.status(404).json({ error: 'Project not found' });
 
-    const { name, unitType, notes, categoryIds } = req.body;
+    const { name, unitType, notes, categoryIds, parentUnitId } = req.body;
     if (!name || !String(name).trim()) {
       return res.status(400).json({ error: 'Unit / Window name is required' });
     }
 
-    const unit = await createUnitWithDefaults(project, room, { name, unitType, notes, categoryIds });
+    let resolvedParentId = null;
+    if (parentUnitId) {
+      const parentUnit = await Unit.findOne({ _id: parentUnitId, roomId: room._id }).lean();
+      if (!parentUnit) return res.status(404).json({ error: 'Parent Flat / Room not found' });
+      resolvedParentId = parentUnit._id;
+    }
+
+    const unit = await createUnitWithDefaults(project, room, {
+      name,
+      unitType,
+      notes,
+      categoryIds,
+      parentUnitId: resolvedParentId,
+    });
     const summary = await computeScopeSummary({ projectId: project._id });
     return res.status(201).json({ unit, summary });
   } catch (err) {
@@ -292,8 +328,11 @@ router.delete('/units/:unitId', async (req, res, next) => {
     const unit = await Unit.findById(req.params.unitId);
     if (!unit) return res.status(404).json({ error: 'Unit not found' });
 
-    await MeasurementGroup.deleteMany({ unitId: unit._id });
-    await Unit.deleteOne({ _id: unit._id });
+    const childWindows = await Unit.find({ parentUnitId: unit._id }).select('_id').lean();
+    const targetUnitIds = [unit._id, ...childWindows.map((w) => w._id)];
+
+    await MeasurementGroup.deleteMany({ unitId: { $in: targetUnitIds } });
+    await Unit.deleteMany({ _id: { $in: targetUnitIds } });
 
     await recordAudit({
       entityType: 'Unit',
@@ -327,16 +366,24 @@ router.get('/units/:unitId/pdf', async (req, res, next) => {
     const unit = await Unit.findById(req.params.unitId).lean();
     if (!unit) return res.status(404).json({ error: 'Unit not found' });
     const room = await Room.findById(unit.roomId).lean();
+    const parentFlat = unit.parentUnitId ? await Unit.findById(unit.parentUnitId).lean() : null;
     const summary = await computeScopeSummary({ projectId: unit.projectId, unitId: unit._id });
     const business = await getOrCreateSettings();
+
+    const scopeLabel = [room?.name, parentFlat?.name, unit.name].filter(Boolean).join(' > ');
+    const isProjectHierarchy = summary.project?.hierarchyMode === 'project';
+    const pdfTitle =
+      unit.parentUnitId || !isProjectHierarchy
+        ? 'SINGLE WINDOW / WALL ESTIMATE'
+        : 'SINGLE FLAT / ROOM ESTIMATE';
 
     return streamBillingPdf(
       res,
       {
-        title: 'SINGLE UNIT / WINDOW ESTIMATE',
+        title: pdfTitle,
         documentNumber: summary.project.projectNumber,
         billDate: summary.project.billDate,
-        scopeLabel: `${room ? `${room.name} > ` : ''}${unit.name}`,
+        scopeLabel,
         business: business.toObject(),
         customer: summary.customer,
         project: summary.project,

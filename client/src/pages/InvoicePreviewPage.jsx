@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Printer, FileDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Printer, FileDown, Plus } from 'lucide-react';
 import { apiRequest, openPdfUrl } from '../api/client.js';
 import { formatINR, formatQty, formatDate } from '../utils/formatters.js';
 
@@ -38,16 +38,99 @@ function formatRowExpr(group, row) {
   };
 }
 
+function GroupBreakdownTable({ groups }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <thead className="text-[11px] uppercase text-slate-400 border-b border-slate-100">
+          <tr>
+            <th className="py-1.5 px-2 text-left w-32">Category</th>
+            <th className="py-1.5 px-2 text-left">Measurements</th>
+            <th className="py-1.5 px-2 text-right">Qty × Rate</th>
+            <th className="py-1.5 px-2 text-right">Amount</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {groups.map((g) => (
+            <tr key={g._id}>
+              <td className="py-2 px-2 font-bold text-slate-800 align-top">
+                {g.categoryNameSnapshot}
+              </td>
+              <td className="py-2 px-2 font-mono space-y-0.5">
+                {g.rows.map((r, rIdx) => {
+                  const formatted = formatRowExpr(g, r);
+                  return (
+                    <div
+                      key={r._id || rIdx}
+                      className={formatted.isDeduction ? 'text-red-600 font-semibold' : 'text-slate-600'}
+                    >
+                      {formatted.text}
+                    </div>
+                  );
+                })}
+              </td>
+              <td className="py-2 px-2 text-right text-slate-600 align-top whitespace-nowrap">
+                {g.calculationTypeSnapshot === 'manual_amount'
+                  ? '-'
+                  : `${formatQty(g.categoryTotal)} ${g.unitLabelSnapshot} × ${formatINR(g.rateSnapshot)}`}
+              </td>
+              <td className="py-2 px-2 text-right font-bold text-slate-900 align-top whitespace-nowrap">
+                {formatINR(g.amountTotal)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function InvoicePreviewPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
+  const autoPrintedRef = useRef(false);
+
+  const autoPrint = searchParams.get('autoprint') === '1';
+  const nextIsNew = searchParams.get('next') === 'new';
 
   useEffect(() => {
+    autoPrintedRef.current = false;
+    setLoading(true);
     apiRequest(`/invoices/${id}`)
       .then(setInvoice)
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => {
+    if (!autoPrint || loading || !invoice) return undefined;
+
+    const handleAfterPrint = () => {
+      if (nextIsNew) {
+        navigate(
+          `/terminal/new?saved=${encodeURIComponent(invoice.invoiceNumber)}&savedId=${invoice._id}`,
+          { replace: true }
+        );
+      }
+    };
+
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    let timer = null;
+    if (!autoPrintedRef.current) {
+      timer = setTimeout(() => {
+        autoPrintedRef.current = true;
+        window.print();
+      }, 250);
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [autoPrint, nextIsNew, loading, invoice, navigate]);
 
   if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading invoice...</div>;
   if (!invoice) return <div className="p-10 text-center text-sm text-rose-600">Invoice not found.</div>;
@@ -55,6 +138,7 @@ export default function InvoicePreviewPage() {
   const biz = invoice.businessSnapshot || {};
   const cust = invoice.customerSnapshot || {};
   const proj = invoice.projectSnapshot || {};
+  const isProjectHierarchy = proj.hierarchyMode === 'project';
 
   const nonEmptyRooms = (invoice.roomsSnapshot || [])
     .map((room) => ({
@@ -63,20 +147,37 @@ export default function InvoicePreviewPage() {
         .map((unit) => ({
           ...unit,
           groups: (unit.groups || []).filter((g) => (g.rows || []).length > 0),
+          windows: (unit.windows || [])
+            .map((win) => ({
+              ...win,
+              groups: (win.groups || []).filter((g) => (g.rows || []).length > 0),
+            }))
+            .filter((win) => win.groups.length > 0),
         }))
-        .filter((unit) => unit.groups.length > 0),
+        .filter((unit) => unit.groups.length > 0 || unit.windows.length > 0),
     }))
     .filter((room) => room.units.length > 0);
 
   return (
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to={`/projects/${invoice.projectId}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:underline"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Billing Terminal
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {nextIsNew && (
+            <Link
+              to={`/terminal/new?saved=${encodeURIComponent(invoice.invoiceNumber)}&savedId=${invoice._id}`}
+              data-sound="add"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 shadow-xs"
+            >
+              <Plus className="h-4 w-4" /> New Bill (Empty Cart)
+            </Link>
+          )}
+          <Link
+            to={`/projects/${invoice.projectId}`}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:underline"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to {proj.projectNumber || 'Bill'}
+          </Link>
+        </div>
         <div className="flex gap-2">
           <button
             type="button"
@@ -131,7 +232,11 @@ export default function InvoicePreviewPage() {
               Scope:{' '}
               {invoice.scopeType === 'project'
                 ? 'Full Consolidated Project'
-                : `${invoice.scopeType.toUpperCase()} — ${invoice.scopeName}`}
+                : invoice.scopeType === 'room'
+                ? `${isProjectHierarchy ? 'FLOOR / AREA' : 'FLAT / ROOM'} — ${invoice.scopeName}`
+                : invoice.scopeType === 'flat'
+                ? `FLAT / ROOM — ${invoice.scopeName}`
+                : `WINDOW / WALL — ${invoice.scopeName}`}
             </div>
             {proj.siteAddress && <div className="text-xs text-slate-600">Site: {proj.siteAddress}</div>}
           </div>
@@ -229,18 +334,23 @@ export default function InvoicePreviewPage() {
           </div>
         </div>
 
-        {/* Room & Unit Detailed Measurement Breakdown */}
+        {/* Floor / Flat / Window Detailed Measurement Breakdown */}
         {nonEmptyRooms.length > 0 && (
           <div className="pt-4 border-t border-slate-200 space-y-5">
             <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">
-              Detailed Measurement Sheet (Room &amp; Unit Wise)
+              {isProjectHierarchy
+                ? 'Detailed Measurement Sheet (Floor & Flat/Room & Window/Wall Wise)'
+                : 'Detailed Measurement Sheet (Flat/Room & Window/Wall Wise)'}
             </h2>
 
             {nonEmptyRooms.map((room) => (
               <div key={room._id} className="space-y-3">
                 <div className="border-b-2 border-slate-800 pb-1 flex items-center justify-between text-sm font-bold text-slate-900">
                   <span>{room.name}</span>
-                  <span>Room Total: {formatINR(room.roomTotal)}</span>
+                  <span>
+                    {isProjectHierarchy ? 'Floor / Area Total' : 'Flat / Room Total'}:{' '}
+                    {formatINR(room.roomTotal)}
+                  </span>
                 </div>
 
                 <div className="space-y-3">
@@ -248,51 +358,23 @@ export default function InvoicePreviewPage() {
                     <div key={unit._id} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-bold text-blue-900 border-b border-slate-200 pb-1">
                         <span>{unit.name}</span>
-                        <span>Unit Total: {formatINR(unit.unitTotal)}</span>
+                        <span>
+                          {isProjectHierarchy ? 'Flat / Room Total' : 'Window / Wall Total'}:{' '}
+                          {formatINR(unit.unitTotal)}
+                        </span>
                       </div>
 
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                          <thead className="text-[11px] uppercase text-slate-400 border-b border-slate-100">
-                            <tr>
-                              <th className="py-1.5 px-2 text-left w-32">Category</th>
-                              <th className="py-1.5 px-2 text-left">Measurements</th>
-                              <th className="py-1.5 px-2 text-right">Qty × Rate</th>
-                              <th className="py-1.5 px-2 text-right">Amount</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {unit.groups.map((g) => (
-                              <tr key={g._id}>
-                                <td className="py-2 px-2 font-bold text-slate-800 align-top">
-                                  {g.categoryNameSnapshot}
-                                </td>
-                                <td className="py-2 px-2 font-mono space-y-0.5">
-                                  {g.rows.map((r, rIdx) => {
-                                    const formatted = formatRowExpr(g, r);
-                                    return (
-                                      <div
-                                        key={r._id || rIdx}
-                                        className={formatted.isDeduction ? 'text-red-600 font-semibold' : 'text-slate-600'}
-                                      >
-                                        {formatted.text}
-                                      </div>
-                                    );
-                                  })}
-                                </td>
-                                <td className="py-2 px-2 text-right text-slate-600 align-top whitespace-nowrap">
-                                  {g.calculationTypeSnapshot === 'manual_amount'
-                                    ? '-'
-                                    : `${formatQty(g.categoryTotal)} ${g.unitLabelSnapshot} × ${formatINR(g.rateSnapshot)}`}
-                                </td>
-                                <td className="py-2 px-2 text-right font-bold text-slate-900 align-top whitespace-nowrap">
-                                  {formatINR(g.amountTotal)}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      {unit.groups.length > 0 && <GroupBreakdownTable groups={unit.groups} />}
+
+                      {(unit.windows || []).map((win) => (
+                        <div key={win._id} className="pl-3 border-l-2 border-emerald-200 space-y-1.5 mt-2">
+                          <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
+                            <span>{win.name}</span>
+                            <span>Window / Wall Total: {formatINR(win.unitTotal)}</span>
+                          </div>
+                          <GroupBreakdownTable groups={win.groups} />
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
