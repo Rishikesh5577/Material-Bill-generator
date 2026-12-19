@@ -9,7 +9,6 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
   const [hierarchyMode, setHierarchyMode] = useState('floor');
   const [siteAddress, setSiteAddress] = useState('');
   const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -19,7 +18,6 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
     setProjectName('');
     setHierarchyMode('floor');
     setSiteAddress('');
-    setNotes('');
     setCustomerName('');
     setCustomerMobile('');
     setBillDate(new Date().toISOString().slice(0, 10));
@@ -63,7 +61,6 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
           hierarchyMode,
           siteAddress,
           billDate,
-          notes,
         },
       });
       onCreated?.(created);
@@ -195,17 +192,6 @@ export default function ProjectModal({ open, onClose, preselectedCustomerId = ''
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none"
             />
           </div>
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1">Notes</label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Optional project notes"
-            className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none"
-          />
         </div>
 
         <div className="flex justify-end gap-2.5 pt-2">

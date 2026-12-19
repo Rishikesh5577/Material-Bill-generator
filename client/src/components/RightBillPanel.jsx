@@ -7,7 +7,7 @@ import {
   Plus,
   Trash2,
   Printer,
-  FileDown,
+  FileSpreadsheet,
   Save,
   Receipt,
   CheckCircle2,
@@ -184,15 +184,15 @@ export default function RightBillPanel({
     onSummaryUpdated(updated);
   }
 
-  function handleDownloadPdf() {
+  function handleDownloadExcel() {
     if (billScope === 'window' && windowTarget?._id) {
-      openPdfUrl(`/units/${windowTarget._id}/pdf`);
+      openPdfUrl(`/units/${windowTarget._id}/excel`);
     } else if (billScope === 'flat' && activeUnit?._id) {
-      openPdfUrl(`/units/${activeUnit._id}/pdf`);
+      openPdfUrl(`/units/${activeUnit._id}/excel`);
     } else if (billScope === 'room' && activeRoom?._id) {
-      openPdfUrl(`/rooms/${activeRoom._id}/pdf`);
+      openPdfUrl(`/rooms/${activeRoom._id}/excel`);
     } else {
-      openPdfUrl(`/projects/${project._id}/pdf`);
+      openPdfUrl(`/projects/${project._id}/excel`);
     }
   }
 
@@ -546,11 +546,12 @@ export default function RightBillPanel({
           <button
             type="button"
             data-sound="pdf"
-            onClick={handleDownloadPdf}
-            className="rounded-md bg-red-600 hover:bg-red-700 active:scale-95 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
+            onClick={handleDownloadExcel}
+            className="rounded-md bg-emerald-600 hover:bg-emerald-700 active:scale-95 py-1.5 lg:py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1 shadow-xs whitespace-nowrap"
+            title="Download Architect Measurement Sheet (Excel without amounts)"
           >
-            <FileDown className="h-3.5 w-3.5 shrink-0" />
-            <span>PDF</span>
+            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+            <span>Excel</span>
           </button>
         </div>
       </div>

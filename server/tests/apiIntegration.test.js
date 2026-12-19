@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { seedSampleBillIfEmpty } from './fixtures/sampleBillFixture.js';
@@ -398,6 +399,47 @@ test('Project hierarchyMode supports Floor -> Flat/Room -> Window 3-level billin
   const pdfRes = await fetch(`${baseUrl}/api/projects/${pRes.data.project._id}/pdf`);
   assert.equal(pdfRes.status, 200);
   assert.equal(pdfRes.headers.get('content-type'), 'application/pdf');
+
+  // Verify Architect Excel sheet has dynamic category columns and no ₹ amounts
+  const cat2Res = await api('/categories', {
+    method: 'POST',
+    body: { name: 'Polish', calculationType: 'feet_inches_nag', defaultRate: 40 },
+  });
+  const grp2Res = await api(`/units/${win1Res.data.unit._id}/measurement-groups`, {
+    method: 'POST',
+    body: { categoryId: cat2Res.data._id },
+  });
+  await api(`/measurement-groups/${grp2Res.data.group._id}/rows`, {
+    method: 'POST',
+    body: { lengthInput: '4.0', nag: 1 },
+  });
+
+  const excelRes = await fetch(`${baseUrl}/api/projects/${pRes.data.project._id}/excel`);
+  assert.equal(excelRes.status, 200);
+  assert.equal(
+    excelRes.headers.get('content-type'),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  );
+  const wb = new ExcelJS.Workbook();
+  const ab = await excelRes.arrayBuffer();
+  await wb.xlsx.load(Buffer.from(ab));
+  const sheet = wb.getWorksheet('Measurement Sheet');
+  assert.ok(sheet);
+  assert.equal(sheet.getRow(4).getCell(1).value, 'Area / Category');
+  assert.equal(sheet.getRow(4).getCell(2).value, 'Measurement');
+  assert.equal(sheet.getRow(4).getCell(3).value, 'Granite Frame (ft)');
+  assert.equal(sheet.getRow(4).getCell(4).value, 'Polish (ft)');
+  // Granite row has result 6 in col 3 and empty col 4; Polish row has result 4 in col 4
+  assert.equal(sheet.getRow(8).getCell(1).value, 'Granite Frame');
+  assert.equal(sheet.getRow(8).getCell(3).value, 6);
+  assert.equal(sheet.getRow(8).getCell(4).value, null);
+  assert.equal(sheet.getRow(9).getCell(1).value, 'Polish');
+  assert.equal(sheet.getRow(9).getCell(4).value, 4);
+  // Total row uses SUM formulas for each category column
+  const totalRow = sheet.getRow(sheet.rowCount);
+  assert.equal(totalRow.getCell(1).value, 'TOTAL');
+  assert.equal(totalRow.getCell(3).value.result, 6);
+  assert.equal(totalRow.getCell(4).value.result, 4);
 });
 
 test('Login, cookie session, and logout protect API endpoints when requireAuth is enabled', async () => {

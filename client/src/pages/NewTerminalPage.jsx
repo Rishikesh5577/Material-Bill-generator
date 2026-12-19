@@ -8,7 +8,7 @@ import {
   FolderKanban,
   Printer,
   Save,
-  FileDown,
+  FileSpreadsheet,
 } from 'lucide-react';
 import ProjectModal from '../components/ProjectModal.jsx';
 
@@ -188,9 +188,9 @@ export default function NewTerminalPage() {
             <button
               type="button"
               disabled
-              className="rounded-md bg-red-600 opacity-40 py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1"
+              className="rounded-md bg-emerald-600 opacity-40 py-2 px-1 text-[11px] lg:text-xs font-bold text-white flex items-center justify-center gap-1"
             >
-              <FileDown className="h-3.5 w-3.5" /> PDF
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Excel
             </button>
           </div>
         </div>

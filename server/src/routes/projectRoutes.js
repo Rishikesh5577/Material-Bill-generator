@@ -9,6 +9,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { getOrCreateSettings } from './settingsRoutes.js';
 import { computeScopeSummary, recalculateProjectGroups } from '../services/summaryService.js';
 import { streamBillingPdf } from '../services/pdfService.js';
+import { streamMeasurementExcel } from '../services/excelService.js';
 import { recordAudit } from '../utils/audit.js';
 
 const router = express.Router();
@@ -278,6 +279,30 @@ router.get('/:projectId/pdf', async (req, res, next) => {
         notes: summary.project.notes,
       },
       `${safeName}-full-bill.pdf`
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/:projectId/excel', async (req, res, next) => {
+  try {
+    const summary = await computeScopeSummary({ projectId: req.params.projectId });
+    const business = await getOrCreateSettings();
+    const safeName = summary.project.projectNumber.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    return await streamMeasurementExcel(
+      res,
+      {
+        documentNumber: summary.project.projectNumber,
+        billDate: summary.project.billDate,
+        scopeLabel: 'Full Consolidated Project',
+        business: business.toObject(),
+        customer: summary.customer,
+        project: summary.project,
+        rooms: summary.rooms,
+      },
+      `${safeName}-measurement-sheet.xlsx`
     );
   } catch (err) {
     return next(err);

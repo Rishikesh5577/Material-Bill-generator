@@ -6,6 +6,7 @@ import { Category } from '../models/Category.js';
 import { MeasurementGroup } from '../models/MeasurementGroup.js';
 import { computeScopeSummary, resolveEffectiveRate } from '../services/summaryService.js';
 import { streamBillingPdf } from '../services/pdfService.js';
+import { streamMeasurementExcel } from '../services/excelService.js';
 import { getOrCreateSettings } from './settingsRoutes.js';
 import { recordAudit } from '../utils/audit.js';
 
@@ -209,6 +210,32 @@ router.get('/rooms/:roomId/pdf', async (req, res, next) => {
   }
 });
 
+router.get('/rooms/:roomId/excel', async (req, res, next) => {
+  try {
+    const room = await Room.findById(req.params.roomId).lean();
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    const summary = await computeScopeSummary({ projectId: room.projectId, roomId: room._id });
+    const business = await getOrCreateSettings();
+    const isProjectHierarchy = summary.project?.hierarchyMode === 'project';
+
+    return await streamMeasurementExcel(
+      res,
+      {
+        documentNumber: summary.project.projectNumber,
+        billDate: summary.project.billDate,
+        scopeLabel: `${isProjectHierarchy ? 'Floor / Area' : 'Flat / Room'}: ${room.name}`,
+        business: business.toObject(),
+        customer: summary.customer,
+        project: summary.project,
+        rooms: summary.rooms,
+      },
+      `${room.name.replace(/[^a-zA-Z0-9_-]/g, '_')}-measurements.xlsx`
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // --- UNITS / WINDOWS ---
 
 async function createUnitWithDefaults(
@@ -394,6 +421,34 @@ router.get('/units/:unitId/pdf', async (req, res, next) => {
         includePayments: false,
       },
       `unit-${unit.name.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/units/:unitId/excel', async (req, res, next) => {
+  try {
+    const unit = await Unit.findById(req.params.unitId).lean();
+    if (!unit) return res.status(404).json({ error: 'Unit not found' });
+    const room = await Room.findById(unit.roomId).lean();
+    const parentFlat = unit.parentUnitId ? await Unit.findById(unit.parentUnitId).lean() : null;
+    const summary = await computeScopeSummary({ projectId: unit.projectId, unitId: unit._id });
+    const business = await getOrCreateSettings();
+    const scopeLabel = [room?.name, parentFlat?.name, unit.name].filter(Boolean).join(' > ');
+
+    return await streamMeasurementExcel(
+      res,
+      {
+        documentNumber: summary.project.projectNumber,
+        billDate: summary.project.billDate,
+        scopeLabel,
+        business: business.toObject(),
+        customer: summary.customer,
+        project: summary.project,
+        rooms: summary.rooms,
+      },
+      `${unit.name.replace(/[^a-zA-Z0-9_-]/g, '_')}-measurements.xlsx`
     );
   } catch (err) {
     return next(err);

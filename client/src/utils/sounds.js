@@ -338,7 +338,7 @@ export function classifyElementSound(el) {
     return 'nav';
   }
   if (label.includes('save & print') || label.includes('print')) return 'print';
-  if (label.includes('pdf') || label.includes('download') || label.includes('export')) return 'pdf';
+  if (label.includes('pdf') || label.includes('excel') || label.includes('download') || label.includes('export')) return 'pdf';
   if (label.includes('deduct') || label.includes('minus')) return 'deduct';
   if (/\bpay\b|payments/.test(label)) return 'pay';
   if (label.includes('delete') || label.includes('remove') || label.includes('trash')) return 'delete';

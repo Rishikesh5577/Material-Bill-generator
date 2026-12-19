@@ -38,7 +38,7 @@ function ActiveEntryBar({
 
   const [lengthInput, setLengthInput] = useState('');
   const [widthInput, setWidthInput] = useState(calcType === 'feet_inches_nag' ? '1' : '');
-  const [nag, setNag] = useState('1');
+  const [nag, setNag] = useState('');
   const [manualValue, setManualValue] = useState('');
   const [manualAmount, setManualAmount] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -121,7 +121,7 @@ function ActiveEntryBar({
       });
       setLengthInput('');
       setWidthInput(calcType === 'feet_inches_nag' ? '1' : '');
-      setNag('1');
+      setNag('');
       setManualValue('');
       setManualAmount('');
       onUpdated(res.summary);
@@ -314,6 +314,7 @@ function ActiveEntryBar({
                     min="0"
                     value={nag}
                     onChange={(e) => setNag(e.target.value)}
+                    placeholder="Qty"
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-mono focus:border-slate-800 focus:outline-none"
                   />
                 </div>
